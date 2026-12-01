@@ -54,10 +54,10 @@ test('large report: representative preview (losses included), totals for the who
 test('human-readable date', () => { assert.equal(humanDate('2026-03-08'), 'Sunday, 8 March 2026'); });
 
 test('report shows stated vs observed by market, experimental picks separately, the AI experiment status and operations', () => {
-  const d = digest([row(1, 'correct')], {experimentalPicks: 3, aiExperiment: {packages: 16, assessments: {'openai gpt-5.4-mini': {ok: 4, other: 0}}, decision: 'Shadow only. No AI-assisted model has met the pre-registered promotion requirements; production probabilities are unchanged.'}, operations: {stuckLiveMatches: 12},
+  const d = digest([row(1, 'correct')], {experimentalPicks: 3, aiExperiment: {packages: 16, assessments: {'openai gpt-5.4-mini': {ok: 4, other: 0}}, decision: 'Shadow only. No AI-assisted model has met the pre-registered promotion requirements; production probabilities are unchanged.'}, operations: {liveWithoutFinalInWindow: 12, liveWithoutFinalOlderUnresolved: 300}, experimentalResults: {correct: 1, incorrect: 1, pending: 1, excluded: 0},
     markets: [{key: 'double chance', decisive: 139, correct: 90, hitRate: 0.647, meanStatedProbability: 0.728, status: 'investigate: below stated probability'}]});
   const m = renderDigest(d);
   assert.match(m.html, /Stated vs observed/); assert.match(m.html, /stated 73% · observed 65%/);
-  assert.match(m.html, /3 experimental picks/); assert.match(m.html, /AI experiment: 16 frozen matches; openai gpt-5.4-mini 4 valid/); assert.match(m.html, /12 older live records/);
-  assert.match(m.text, /Experimental picks \(graded separately, not counted above\): 3/); assert.match(m.text, /double chance 73% stated \/ 65% observed \(90\/139\)/);
+  assert.match(m.html, /Experimental picks \(not qualified, graded separately\): 3 · 1 correct, 1 incorrect, 1 pending/); assert.match(m.html, /AI experiment: 16 frozen matches; openai gpt-5.4-mini 4 valid/); assert.match(m.html, /12 within the 30-day retry window, 300 older \(unresolved; never graded as losses\)/); assert.doesNotMatch(m.html, /being reconciled|validated/);
+  assert.match(m.text, /Experimental picks \(graded separately, not counted above\): 3 · 1 correct, 1 incorrect, 1 pending/); assert.match(m.text, /double chance 73% stated \/ 65% observed \(90\/139\)/);
 });
