@@ -117,3 +117,17 @@ test('split jobs: each job adds only the provider whose key it holds, from the s
     assert.equal(Number((await db.store.one('SELECT COUNT(*) n FROM ai_shadow_assessments')).n), 2);
   } finally { db.sqlite.close(); }
 });
+
+test('a transient provider error (429) is not stored as final; the next run retries it', async () => {
+  let gemini = 0; const fetcher = async url => { if (String(url).includes('openai')) return Response.json({model: 'gpt-4o-mini', usage: {input_tokens: 10, output_tokens: 10}, output: [{type: 'message', content: [{type: 'output_text', text: answer(0.45, 0.27, 0.28, {evidence: []})}]}]}); gemini++; return gemini === 1 ? new Response('quota', {status: 429}) : Response.json({candidates: [{content: {parts: [{text: answer(0.4, 0.3, 0.3, {evidence: []})}]}}]}); };
+  const db = database(); let t = Date.parse('2026-09-10T12:00:00Z'); db.store.now = () => t; await db.store.init();
+  const service = new IntelligenceService(db.store, ENV, {fetcher, sleep: async () => {}}); await service.initialize();
+  try {
+    await service.saveFixtures([1, 2, 3, 4, 5, 6].map(i => normalizeFixture('api-football', apiFixture(7900 + i, 'FT', `2026-09-0${i}T12:00:00Z`))));
+    const f = normalizeFixture('api-football', apiFixture(7990, 'NS', '2026-09-11T12:00:00Z')); await service.saveFixtures([f]); await new ModelLab(service).capture(f);
+    const r1 = await aiShadowStage(service); assert.equal(r1.gemini.error, 1);
+    assert.equal(Number((await db.store.one("SELECT COUNT(*) n FROM ai_shadow_assessments WHERE provider='gemini'")).n), 0, '429 not stored');
+    t += 3600000; await aiShadowStage(service);
+    assert.equal(JSON.parse((await db.store.one("SELECT payload FROM ai_shadow_assessments WHERE provider='gemini'")).payload).status, 'ok', 'retried and stored once valid');
+  } finally { db.sqlite.close(); }
+});
