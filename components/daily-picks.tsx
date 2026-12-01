@@ -8,9 +8,10 @@ type Option={market:string;selection?:string;line?:number;probabilities:{win:num
 export type DailyPick={phase?:string;savedAt?:number|null;fixture:{id:string;startsAt:number;kickoffPrecision?:string;status?:string;homeScore?:number|null;awayScore?:number|null;home:Side;away:Side};recommendation?:{primary?:Option|null;uncertainty?:string}};
 const PAGE=20;
 /** Every qualifying pick for the selected day, compact. Paged for speed; the total and a way to reach all are always shown. */
-export default function DailyPicks({picks}:{picks:DailyPick[]}){
+export default function DailyPicks({picks,experimental=[]}:{picks:DailyPick[];experimental?:(DailyPick&{reason?:string})[]}){
  const [shown,setShown]=useState(PAGE);
- if(!picks.length)return <section className="intel-panel daily-picks" aria-labelledby="daily-picks-title"><h2 id="daily-picks-title" className="mt-card-heading">All picks for this day</h2><p className="pick-none">No qualifying picks yet.</p></section>;
+ const exp=experimental.length>0&&<details className="daily-picks-experimental"><summary>Experimental · {experimental.length} not validated</summary><p className="daily-pick-meta">Unvalidated market or unverified kickoff time. Graded separately; not Top picks.</p><ul className="daily-picks-list">{experimental.map(({fixture:f,recommendation:r,reason})=><li key={f.id}><a className="daily-pick" href={`/football/match/${encodeURIComponent(f.id)}`}><span className="daily-pick-teams"><span>{f.home.name}</span><span>{f.away.name}</span></span>{r?.primary&&<span className="daily-pick-market"><span>{pickLabel(r.primary,f)}</span><strong>{Math.round(r.primary.probabilities.win*100)}%</strong></span>}<span className="daily-pick-meta">{reason}</span></a></li>)}</ul></details>;
+ if(!picks.length)return <section className="intel-panel daily-picks" aria-labelledby="daily-picks-title"><h2 id="daily-picks-title" className="mt-card-heading">All picks for this day</h2><p className="pick-none">No qualifying picks yet.</p>{exp}</section>;
  const visible=picks.slice(0,shown),left=picks.length-visible.length;
  return <section className="intel-panel daily-picks" aria-labelledby="daily-picks-title">
   <h2 id="daily-picks-title" className="mt-card-heading">All picks for this day <span className="daily-picks-count">{picks.length}</span></h2>
@@ -21,5 +22,6 @@ export default function DailyPicks({picks}:{picks:DailyPick[]}){
    <span className="daily-pick-meta">{phase&&phase!=='upcoming'?'Published before kickoff':savedAt?<>Saved <LocalTime fixture={{startsAt:savedAt}}/></>:'Provisional estimate'}</span>
   </a></li>;})}</ol>
   {left>0&&<button type="button" className="mt-btn mt-btn-quiet daily-picks-more" onClick={()=>setShown(n=>n+PAGE)}>Show {Math.min(PAGE,left)} more · {left} not shown yet</button>}
+  {exp}
  </section>;
 }
