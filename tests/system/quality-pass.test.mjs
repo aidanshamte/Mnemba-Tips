@@ -29,11 +29,23 @@ test('qualification states: no "validated"; separate by rule, market, selection 
     assert.equal(q[k(under25)].status, 'insufficient-sample'); assert.match(q[k(under25)].reason, /100 needed/);
     assert.equal(q[k(dc)].status, 'shortfall-or-uncertain');
     assert.equal(q[k(over15)].status, 'shortfall-or-uncertain', 'identical stated chances do not discriminate: no qualification');
-    assert.ok(!JSON.stringify(q).includes('validated')); assert.equal(MARKET_RULE.version, 'market-qualification-2');
+    assert.ok(!JSON.stringify(q).includes('validated')); assert.equal(MARKET_RULE.version, 'market-qualification-3');
     assert.notEqual(k(over15), k({...over15, line: 2.5}), 'lines never pooled'); assert.notEqual(k(over15), qualificationKey({primary: over15, ruleVersion: 'other-rule'}), 'rule versions never pooled');
     assert.match(experimentalReason({}, {primary: over15, ruleVersion: RULE}, q), /^Not qualified/);
     assert.match(experimentalReason({}, {primary: over15, ruleVersion: RULE}, null), /unavailable/, 'fails closed');
     assert.match(experimentalReason({kickoffPrecision: 'date'}, {primary: over15, ruleVersion: RULE}, q), /Kickoff time unverified/);
+  } finally { w.sqlite.close(); }
+});
+
+test('qualification -3: a calibrated, discriminating selection qualifies at 150 picks (the biased -2 test failed it); overconfidence never does', async () => {
+  const w = await world();
+  try {
+    const hi = {market: 'double-chance', selection: 'X2', probabilities: {win: 0.9}}, lo = {...hi, probabilities: {win: 0.5}}, over = {market: 'total', side: 'both', line: 2.5, selection: 'over', probabilities: {win: 0.72}};
+    await seed(w, [{primary: hi, n: 75, wins: 68}, {primary: lo, n: 75, wins: 37}, {primary: over, n: 150, wins: 92}]);
+    const q = await marketQualification(w.store), k = o => qualificationKey({primary: o, ruleVersion: RULE});
+    assert.equal(q[k(hi)].decisive, 150); assert.equal(q[k(hi)].status, 'meets-provisional-criteria', q[k(hi)].reason);
+    assert.ok(q[k(hi)].wilsonLow < q[k(hi)].meanStated - 0.05, 'the old lower-bound test would have failed this calibrated selection');
+    assert.equal(q[k(over)].status, 'shortfall-or-uncertain', 'observed 61% vs stated 72%: overconfident, not qualified');
   } finally { w.sqlite.close(); }
 });
 

@@ -131,3 +131,18 @@ test('a transient provider error (429) is not stored as final; the next run retr
     assert.equal(JSON.parse((await db.store.one("SELECT payload FROM ai_shadow_assessments WHERE provider='gemini'")).payload).status, 'ok', 'retried and stored once valid');
   } finally { db.sqlite.close(); }
 });
+
+test('a per-day free-tier quota 429 backs off until the daily reset and records only the sanitized quota id', async () => {
+  let gemini = 0; const body = {error: {code: 429, message: 'secret-ish text', details: [{violations: [{quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier'}]}, {retryDelay: '40s'}]}};
+  const fetcher = async url => { if (String(url).includes('openai')) return Response.json({model: 'gpt-4o-mini', usage: {input_tokens: 10, output_tokens: 10}, output: [{type: 'message', content: [{type: 'output_text', text: answer(0.45, 0.27, 0.28, {evidence: []})}]}]}); gemini++; return Response.json(body, {status: 429}); };
+  const db = database(); let t = Date.parse('2026-09-10T12:00:00Z'); db.store.now = () => t; await db.store.init();
+  const service = new IntelligenceService(db.store, ENV, {fetcher, sleep: async () => {}}); await service.initialize();
+  try {
+    await service.saveFixtures([1, 2, 3, 4, 5, 6].map(i => normalizeFixture('api-football', apiFixture(7900 + i, 'FT', `2026-09-0${i}T12:00:00Z`))));
+    const f = normalizeFixture('api-football', apiFixture(7990, 'NS', '2026-09-11T12:00:00Z')); await service.saveFixtures([f]); await new ModelLab(service).capture(f);
+    await aiShadowStage(service); const calls = gemini, wait = (await db.store.cache('gemini:retry-after')).data;
+    assert.equal(wait.perDay, true); assert.deepEqual(wait.quota, ['GenerateRequestsPerDayPerProjectPerModel-FreeTier']); assert.equal(wait.seconds, 20 * 3600, 'until 08:00 UTC, not the 40 s retryDelay');
+    assert.ok(!JSON.stringify(wait).includes('secret-ish'));
+    t += 2 * 3600000; await aiShadowStage(service); assert.equal(gemini, calls, 'no requests during the daily back-off');
+  } finally { db.sqlite.close(); }
+});
