@@ -67,6 +67,27 @@ test('an error after the provider accepted a message never causes a resend; the 
   } finally { w.sqlite.close(); }
 });
 
+test('a permanent recipient failure is suppressed: not retried and skipped on later reports; others continue', async () => {
+  const w = await world(Date.parse('2026-12-01T13:05:00Z'));
+  try {
+    const calls = [];
+    const fetcher = async (url, init = {}) => {
+      if (String(url).startsWith('http://identity.local')) return Response.json({access_token: 't'});
+      if (String(url).includes('/emails:send')) { const to = JSON.parse(init.body).recipients.to[0].address; calls.push(to); return Response.json({id: 'op-' + to}, {status: 202}); }
+      if (String(url).includes('/emails/operations/op-a%40')) return Response.json({status: 'Failed', error: {code: 'EmailDroppedAllRecipientsSuppressed', message: 'Message dropped because all recipients were suppressed'}});
+      if (String(url).includes('/emails/operations/')) return Response.json({status: 'Succeeded'});
+      throw Error('unexpected ' + url);
+    };
+    const r1 = await dailyReportStage(w.service, {fetcher});
+    assert.deepEqual(r1.email.map(e => e.state), ['suppressed', 'provider-sent']);
+    for (const h of [14, 15, 16]) { w.set(Date.parse(`2026-12-01T${h}:05:00Z`)); await dailyReportStage(w.service, {fetcher}); }
+    assert.equal(calls.filter(c => c.startsWith('a@')).length, 1, 'never retried');
+    w.set(Date.parse('2026-12-02T13:05:00Z')); const r2 = await dailyReportStage(w.service, {fetcher});
+    assert.deepEqual(r2.email.map(e => e.state), ['suppressed', 'provider-sent'], 'skipped on the next report; the other recipient still receives it');
+    assert.equal(calls.filter(c => c.startsWith('a@')).length, 1);
+  } finally { w.sqlite.close(); }
+});
+
 test('render: plain text and HTML carry the same summary', () => {
   const d = {date: '2026-11-30', timezone: 'America/New_York', cutoff: 0, overview: {correct: 1, incorrect: 1, push: 0, void: 0, pending: 0, unresolved: 0, excluded: 0, decisive: 2, hitRate: 0.5, distinctMatches: 3, matchesWithForecast: 2, matchesWithPrimaryPick: 2, abstentions: 0, missingForecasts: 1}, rows: [], leagues: [], markets: [], late: [], basketball: {correct: 0, incorrect: 0, pending: 0}, improvement: {verdict: 'No improvement demonstrated.'}, notes: []};
   const m = renderDigest(d, {link: 'https://example.com/r', unsubscribeUrl: 'https://example.com/u'});
