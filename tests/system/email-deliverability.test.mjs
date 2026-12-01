@@ -91,6 +91,6 @@ test('a permanent recipient failure is suppressed: not retried and skipped on la
 test('render: plain text and HTML carry the same summary', () => {
   const d = {date: '2026-11-30', timezone: 'America/New_York', cutoff: 0, overview: {correct: 1, incorrect: 1, push: 0, void: 0, pending: 0, unresolved: 0, excluded: 0, decisive: 2, hitRate: 0.5, distinctMatches: 3, matchesWithForecast: 2, matchesWithPrimaryPick: 2, abstentions: 0, missingForecasts: 1}, rows: [], leagues: [], markets: [], late: [], basketball: {correct: 0, incorrect: 0, pending: 0}, improvement: {verdict: 'No improvement demonstrated.'}, notes: []};
   const m = renderDigest(d, {link: 'https://example.com/r', unsubscribeUrl: 'https://example.com/u'});
-  for (const part of [m.text, m.html]) { assert.match(part, /1 correct, 1 incorrect/); assert.match(part, /https:\/\/example\.com\/r/); }
+  for (const part of [m.text, m.html]) { assert.match(part, /1 of 2 decisive/); assert.match(part, /https:\/\/example\.com\/r/); }
   assert.doesNotMatch(m.subject + m.text, /guarantee|win big|profit/i);
 });
