@@ -13,7 +13,7 @@ const pct = (p?: number) => p == null ? '–' : `${Math.round(p * 100)}%`;
 export default function BasketballGame({id}: {id: string}) {
   const [d, setD] = useState<Row | null>(null), [error, setError] = useState('');
   useEffect(() => { let alive = true, t: ReturnType<typeof setTimeout>;
-    const load = async () => { try { const r = await fetch(`/api/intelligence?view=basketball-game&id=${encodeURIComponent(id)}`, {cache: 'no-store'}); if (!r.ok) throw Error(); const j = await r.json() as Row; if (alive) setD(j); } catch { if (alive) setError('Game data is temporarily unavailable.'); } if (alive) t = setTimeout(load, 30000); };
+    const load = async () => { try { const r = await fetch(`/api/intelligence?view=basketball-game&id=${encodeURIComponent(id)}`, {cache: 'no-store'}); if (!r.ok) throw Error(); const j = await r.json() as Row; if (alive) setD(j); } catch { if (alive) setError('Game data is temporarily unavailable.'); } if (alive) t = setTimeout(load, document.visibilityState === 'visible' ? 10000 : 60000); };
     void load(); return () => { alive = false; clearTimeout(t); }; }, [id]);
   const g = d?.game, p = d?.prediction;
   const quarters = g ? [...(g.quarters?.home ?? []).map((_: unknown, i: number) => `Q${i + 1}`), ...(g.overtime?.home ?? []).map((_: unknown, i: number) => `OT${i + 1}`)] : [];

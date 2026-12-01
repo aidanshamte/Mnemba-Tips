@@ -22,13 +22,19 @@ export function GameRow({g}: {g: Row}) {
 export default function BasketballCentre() {
   const [data, setData] = useState<Row | null>(null), [error, setError] = useState('');
   useEffect(() => {
-    let alive = true, timer: ReturnType<typeof setTimeout>;
+    let alive = true, busy = false, timer: ReturnType<typeof setTimeout>;
     const load = async () => {
+      busy = true;
       try { const r = await fetch('/api/intelligence?view=basketball', {cache: 'no-store'}); if (!r.ok) throw Error(String(r.status)); const j = await r.json() as Row; if (alive) { setData(j); setError(''); } }
       catch { if (alive) setError('Basketball data is temporarily unavailable.'); }
-      if (alive) timer = setTimeout(load, document.visibilityState === 'visible' ? 30000 : 120000);
+      busy = false;
+      // Every 10 s while visible, from stored data (the worker alone calls the provider); paused while hidden.
+      if (alive && document.visibilityState === 'visible') timer = setTimeout(load, 10000);
     };
-    void load(); return () => { alive = false; clearTimeout(timer); };
+    // Resume immediately on return to the tab; never two requests at once.
+    const onVisible = () => { if (document.visibilityState === 'visible' && !busy) { clearTimeout(timer); void load(); } };
+    document.addEventListener('visibilitychange', onVisible);
+    void load(); return () => { alive = false; clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
   const ev = data?.evaluation;
   return <div className="intel"><SiteNav active="basketball"/><main className="intel-main">
