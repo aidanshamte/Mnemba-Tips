@@ -651,3 +651,5 @@
 .daily-pick-market strong{font-variant-numeric:tabular-nums}
 .daily-pick-meta{grid-column:1/-1;font-size:.75rem;color:var(--mt-color-text-tertiary)}
 .daily-picks-more{margin-top:.5rem;width:100%;min-height:2.75rem}
+.daily-picks-experimental{margin-top:.75rem;font-size:.8125rem;color:var(--mt-color-text-tertiary)}
+.daily-picks-experimental summary{cursor:pointer;min-height:2.25rem;display:flex;align-items:center}
