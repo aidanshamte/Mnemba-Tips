@@ -17,7 +17,7 @@ async function day(n, {extra = [], state = i => ({state: 'full', recommendation:
   await service.saveFixtures([...fx, ...extra]);
   for (let i = 0; i < fx.length; i++) await w.store.putCache(`analysis:${fx[i].id}`, i < n ? state(i) : {state: i % 2 ? 'waiting' : 'provisional', recommendation: null}, 864e5);
   // Qualified selection record (rule market-qualification-3) so qualifying picks are not experimental.
-  await w.store.putCache('market-qualification', {'matchday-preference-2|total|over|1.5': {decisive: 120, status: 'meets-provisional-criteria', reason: 'test'}}, 864e5);
+  await w.store.putCache('market-qualification:market-qualification-3', {'matchday-preference-2|total|over|1.5': {rule: 'market-qualification-3', decisive: 120, status: 'meets-provisional-criteria', reason: 'test'}}, 864e5);
   w.store.readOnly = true;
   const md = await service.read(new URLSearchParams({view: 'matchday', from: '2026-11-28', to: '2026-11-28', timezone: 'UTC'}));
   return {w, md, fx};

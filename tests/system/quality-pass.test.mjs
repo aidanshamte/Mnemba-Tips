@@ -120,7 +120,7 @@ test('match page uses the same qualification: an unqualified pick is labelled ex
     w.set(Date.parse('2026-09-10T12:00:00Z'));
     await w.service.saveFixtures([1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => normalizeFixture('api-football', apiFixture(9500 + i, 'FT', `2026-09-0${i}T12:00:00Z`))));
     const f = normalizeFixture('api-football', apiFixture(9600, 'NS', '2026-09-11T12:00:00Z')); await w.service.saveFixtures([f]);
-    await w.store.putCache('market-qualification', {}, 864e5);
+    await w.store.putCache('market-qualification:market-qualification-3', {}, 864e5);
     const m = await w.service.read(new URLSearchParams({view: 'match', id: f.id}));
     if (m.recommendation?.primary) assert.match(m.recommendation.experimental, /No settled record|Kickoff/);
     else assert.ok(m.recommendation, 'abstention is allowed');
