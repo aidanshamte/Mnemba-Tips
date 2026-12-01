@@ -44,13 +44,16 @@ test('stage: identical evidence to both models, baseline withheld, one immutable
     const f = normalizeFixture('api-football', apiFixture(7400, 'NS', '2026-09-11T12:00:00Z')); await service.saveFixtures([f]);
     assert.equal((await new ModelLab(service).capture(f)).forecasts, 2);
     const r = await aiShadowStage(service);
-    assert.equal(r.saved, 1, JSON.stringify(r)); assert.equal(calls.openai.length, 1); assert.equal(calls.gemini.length, 1);
+    assert.equal(r.packaged, 1, JSON.stringify(r)); assert.equal(calls.openai.length, 1); assert.equal(calls.gemini.length, 1);
     assert.equal(calls.openai[0], calls.gemini[0], 'identical evidence package and prompt');
     assert.doesNotMatch(calls.openai[0], /Model probability|Model expected goals/, 'baseline outputs withheld from both models');
     const row = await db.store.one('SELECT * FROM ai_shadow_predictions'), p = JSON.parse(row.payload);
     assert.ok(Number(row.created_at) < Number(row.kickoff_at));
-    assert.equal(p.openai.status, 'ok'); assert.equal(p.gemini.status, 'ok'); assert.equal(p.openai.model, 'gpt-4o-mini-2024-07-18', 'exact served model version recorded');
     assert.ok(Array.isArray(p.baseline.probabilities)); assert.ok(p.evidence.facts.length >= 6);
+    const a = Object.fromEntries((await db.store.all('SELECT provider,created_at,payload FROM ai_shadow_assessments')).map(x => [x.provider, {...JSON.parse(x.payload), at: Number(x.created_at)}]));
+    assert.equal(a.openai.status, 'ok'); assert.equal(a.gemini.status, 'ok'); assert.equal(a.openai.model, 'gpt-4o-mini-2024-07-18', 'exact served model version recorded');
+    for (const k of ['openai', 'gemini']) assert.ok(a[k].at < Number(row.kickoff_at), 'assessed before kickoff');
+    await assert.rejects(db.store.run("UPDATE ai_shadow_assessments SET payload='{}'"), /immutable/);
     assert.ok(await spent(db.store) > 0, 'OpenAI cost charged to the existing ledger');
     await assert.rejects(db.store.run("UPDATE ai_shadow_predictions SET payload='{}'"), /immutable/);
     t += 3600000; await aiShadowStage(service); assert.equal(calls.openai.length, 1, 'frozen: never re-asked');
@@ -70,7 +73,8 @@ test('budget exhausted: no OpenAI request, no record pretending otherwise', asyn
     const f = normalizeFixture('api-football', apiFixture(7600, 'NS', '2026-09-11T12:00:00Z')); await service.saveFixtures([f]); await new ModelLab(service).capture(f);
     await db.store.run("INSERT INTO source_request_usage(source_id,day,used) VALUES('openai','spend-total-usd-micro',?) ON CONFLICT(source_id,day) DO UPDATE SET used=excluded.used", 4.5e6);
     await aiShadowStage(service); assert.equal(openai, 0);
-    assert.equal(JSON.parse((await db.store.one('SELECT payload FROM ai_shadow_predictions')).payload).openai.status, 'skipped');
+    assert.equal(Number((await db.store.one("SELECT COUNT(*) n FROM ai_shadow_assessments WHERE provider='openai'")).n), 0, 'no OpenAI assessment stored; it is retried when budget allows');
+    assert.equal(Number((await db.store.one("SELECT COUNT(*) n FROM ai_shadow_assessments WHERE provider='gemini'")).n), 1, 'the other provider is unaffected');
   } finally { db.sqlite.close(); }
 });
 
@@ -94,4 +98,22 @@ test('evaluation: retains the baseline with too few matches; an informative asse
   const noise = evaluateRecords(synthetic(1200, false));
   assert.equal(noise.decision.variants?.includes('openai') ?? false, false, 'uninformative assessments are not promoted');
   assert.equal(good.preregistered.minTestMatches, PROMOTION.minTestMatches);
+});
+
+test('split jobs: each job adds only the provider whose key it holds, from the same frozen package', async () => {
+  const seen = []; const fetcher = async (url, init = {}) => { const b = JSON.parse(init.body ?? '{}'); if (String(url).includes('openai')) { seen.push(['openai', b.input]); return Response.json({model: 'gpt-4o-mini', usage: {input_tokens: 10, output_tokens: 10}, output: [{type: 'message', content: [{type: 'output_text', text: answer(0.45, 0.27, 0.28, {evidence: []})}]}]}); } seen.push(['gemini', b.contents[0].parts[0].text]); return Response.json({candidates: [{content: {parts: [{text: answer(0.4, 0.3, 0.3, {evidence: []})}]}}]}); };
+  const db = database(); let t = Date.parse('2026-09-10T12:00:00Z'); db.store.now = () => t; await db.store.init();
+  const hourly = {...ENV, GEMINI_ENABLED: 'false'}, threeHourly = {...ENV, OPENAI_ENABLED: 'false'};
+  const svc = env => new IntelligenceService(db.store, env, {fetcher, sleep: async () => {}});
+  try {
+    const s1 = svc(hourly); await s1.initialize();
+    await s1.saveFixtures([1, 2, 3, 4, 5, 6].map(i => normalizeFixture('api-football', apiFixture(7700 + i, 'FT', `2026-09-0${i}T12:00:00Z`))));
+    const f = normalizeFixture('api-football', apiFixture(7800, 'NS', '2026-09-11T12:00:00Z')); await s1.saveFixtures([f]); await new ModelLab(s1).capture(f);
+    await aiShadowStage(s1); t += 2 * 3600000;
+    // Research arriving later must not change the package the second provider sees.
+    await db.store.putCache(`research:${f.id}`, {verifiedAt: t, lineup: {status: 'confirmed'}, availability: [], none: [], sides: {}}, 864e5);
+    const s2 = svc(threeHourly); await aiShadowStage(s2);
+    assert.deepEqual(seen.map(x => x[0]), ['openai', 'gemini']); assert.equal(seen[0][1], seen[1][1], 'identical frozen evidence');
+    assert.equal(Number((await db.store.one('SELECT COUNT(*) n FROM ai_shadow_assessments')).n), 2);
+  } finally { db.sqlite.close(); }
 });
