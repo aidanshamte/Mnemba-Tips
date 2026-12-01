@@ -5,6 +5,7 @@ import {liveTick,publishLive} from '../../lib/football/live.mjs';
 import {fdfaLiveTick} from '../../lib/football/fivedollar.mjs';
 import {sweepInplay} from '../../lib/football/inplay.mjs';
 import {basketballLiveTick} from '../../lib/basketball/balldontlie.mjs';
+import {workerLeadership} from '../../lib/football/worker-leader.mjs';
 const pool=createPool(),store=new Store(postgresDatabase(pool));let stopping=false,timer,wake,fdfaLive=0;
 const stop=()=>{stopping=true;clearTimeout(timer);wake?.();};process.on('SIGTERM',stop);process.on('SIGINT',stop);
 const pause=ms=>new Promise(resolve=>{wake=resolve;timer=setTimeout(resolve,ms);});
@@ -12,6 +13,9 @@ try{
  const service=new IntelligenceService(store,process.env);await service.initialize();
  while(!stopping){
   const client=await pool.connect();let result;
+  // Only the newest revision's worker does background work; the warm rollback revision idles (see worker-leader).
+  const lead=await workerLeadership(store).catch(()=>({isLeader:true}));
+  if(!lead.isLeader){client.release();console.log('mnemba_live',JSON.stringify({state:'standby',leader:lead.leader}));if(!stopping)await pause(60000);continue;}
   try{const {rows}=await client.query('SELECT pg_try_advisory_lock(714026) AS locked');if(rows[0].locked){
    // Batched paid-provider live tick first (own cadence, shared limiter), then the per-fixture LiveScore task.
    const fdfa=await fdfaLiveTick(service,{publish:id=>publishLive(service,id)}).catch(e=>({state:'error',error:String(e.message).slice(0,200)}));
