@@ -109,3 +109,18 @@ test('watchdog: both frequent schedules run it; missing runs, stalled capture an
     assert.ok((await w.store.cache('watchdog:last'))?.data?.problems?.length);
   } finally { w.sqlite.close(); }
 });
+
+test('grading: a short kickoff delay keeps a genuine pre-match forecast; earlier moves and long delays stay void', async () => {
+  const {ModelLab} = await import('../../lib/football/model-lab.mjs');
+  const w = await world('2026-11-30T12:00:00Z');
+  try {
+    const T = Date.parse('2026-11-29T15:00:00Z'), cases = [[9501, 30 * 60000 + 17000, 'graded'], [9502, 5 * 3600000, 'void'], [9503, -3600000, 'void'], [9504, 0, 'graded']];
+    for (const [id, shift] of cases) {
+      const f = normalizeFixture('api-football', apiFixture(id, 'FT', new Date(T + shift).toISOString(), id, id + 1)); await w.service.saveFixtures([f]);
+      await w.store.run('INSERT INTO analysis_forecasts(id,fixture_id,model_version,as_of,kickoff_at,max_known_at,training_allowed,payload,evidence_ids) VALUES(?,?,?,?,?,?,?,?,?)', `fc-${id}`, f.id, 'poisson-temporal-1', T - 7200000, T, T - 7200000, 1, JSON.stringify({probabilities: [0.5, 0.3, 0.2], expectedGoals: [1.4, 1.0]}), '{}');
+    }
+    await new ModelLab(w.service).grade();
+    for (const [id, , want] of cases) { const a = await w.store.one('SELECT state FROM analysis_grade_audit WHERE forecast_id=? ORDER BY recorded_at DESC LIMIT 1', `fc-${id}`); assert.equal(a?.state, want, `fixture ${id}`); }
+    assert.ok(await w.store.one("SELECT id FROM analysis_grades WHERE id='fc-9501'"));
+  } finally { w.sqlite.close(); }
+});
