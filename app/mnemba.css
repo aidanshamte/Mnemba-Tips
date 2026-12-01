@@ -653,3 +653,4 @@
 .daily-picks-more{margin-top:.5rem;width:100%;min-height:2.75rem}
 .daily-picks-experimental{margin-top:.75rem;font-size:.8125rem;color:var(--mt-color-text-tertiary)}
 .daily-picks-experimental summary{cursor:pointer;min-height:2.25rem;display:flex;align-items:center}
+.pick-experimental{margin:.25rem 0 0;font-size:.75rem;color:#8a5a00}
