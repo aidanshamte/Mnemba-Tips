@@ -88,3 +88,17 @@ test('the scheduled analysis-states stage publishes the day\'s full collection w
     assert.ok(fx.length > 7);
   } finally { w.sqlite.close(); }
 });
+
+test('a published pick settles when its final arrives through the live path, only for that match', async () => {
+  const {w, fx} = await day(2);
+  try {
+    w.store.readOnly = false; const service = new IntelligenceService(w.store, {});
+    await service.read(new URLSearchParams({view: 'matchday', from: '2026-11-28', to: '2026-11-28', timezone: 'UTC'}));
+    w.store.now = () => Date.parse('2026-11-28T13:00:00Z');
+    const fin = {...normalizeFixture('api-football', apiFixture(6000, 'FT', '2026-11-28T10:00:00Z', 100, 200)), homeScore: 2, awayScore: 1};
+    await service.saveFixtures([fin], {liveOnly: true});
+    const g = await w.store.all('SELECT fixture_id,payload FROM recommendation_grades');
+    assert.equal(g.length, 1, 'only the finished match is settled'); assert.equal(g[0].fixture_id, fx[0].id);
+    assert.equal(JSON.parse(g[0].payload).settlement, 'win', 'over 1.5 with 3 goals');
+  } finally { w.sqlite.close(); }
+});
