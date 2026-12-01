@@ -1,0 +1,4 @@
+-- Daily results digest: immutable report versions and per-recipient delivery records (2026-12-01).
+CREATE TABLE IF NOT EXISTS daily_reports (id TEXT PRIMARY KEY, report_date TEXT NOT NULL, timezone TEXT NOT NULL, version INTEGER NOT NULL, generated_at INTEGER NOT NULL, policy TEXT NOT NULL, payload TEXT NOT NULL, UNIQUE(report_date, timezone, version));
+CREATE TRIGGER IF NOT EXISTS immutable_daily_reports BEFORE UPDATE ON daily_reports BEGIN SELECT RAISE(ABORT,'Reports are immutable; add a new version'); END;
+CREATE TABLE IF NOT EXISTS report_deliveries (id TEXT PRIMARY KEY, report_id TEXT NOT NULL REFERENCES daily_reports(id), recipient_hash TEXT NOT NULL, state TEXT NOT NULL, attempts INTEGER NOT NULL, message_id TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, payload TEXT NOT NULL, UNIQUE(report_id, recipient_hash));
