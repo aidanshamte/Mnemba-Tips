@@ -1,8 +1,8 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {useTimeZone} from './local-time';
-export type MatchdayFilters={day:string;from:string;to:string;competition:string;q:string;status:string;tab:string};
-const defaults:MatchdayFilters={day:'today',from:'',to:'',competition:'',q:'',status:'',tab:'Predictions'};
+export type MatchdayFilters={day:string;from:string;to:string;competition:string;q:string;status:string;tab:string;sport:string};
+const defaults:MatchdayFilters={day:'today',from:'',to:'',competition:'',q:'',status:'',tab:'Predictions',sport:''};
 export function useMatchday(){const [filters,setFilters]=useState(defaults),[ready,setReady]=useState(false),{zone}=useTimeZone();useEffect(()=>{const read=()=>{// The URL is the only source of the selection: every visit without one opens on Today in the visitor's timezone.
 // (Restoring a saved date or range from storage made old selections, including next year's dates, look like the default.)
 const p=new URLSearchParams(location.search);try{localStorage.removeItem('mnemba-matchday');}catch{}const next={...defaults,...Object.fromEntries(Object.keys(defaults).filter(k=>p.has(k)).map(k=>[k,p.get(k)!]))};if(p.has('from')&&!p.has('day'))next.day='custom';setFilters(next);setReady(true);};void Promise.resolve().then(read);window.addEventListener('popstate',read);return()=>window.removeEventListener('popstate',read);},[]);

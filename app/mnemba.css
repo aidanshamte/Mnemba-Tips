@@ -54,12 +54,12 @@
 .mt-btn[disabled],.intel button[disabled]{background:var(--mt-color-action-disabled);color:var(--mt-color-text-tertiary);border-color:transparent;cursor:not-allowed}
 
 /* ---- Chips (Figma: Filter chip; selected = navy + check, never colour alone) ---- */
-.matchday-presets button,.search-categories>button,.mt-chip{
+.matchday-presets button,.mt-sport-filter button,.search-categories>button,.mt-chip{
   min-height:44px;padding:var(--mt-space-sm) var(--mt-space-lg);border-radius:var(--mt-radius-full);border:var(--mt-border-width-hairline) solid var(--mt-color-border-default);
   background:var(--mt-color-surface-default);color:var(--mt-color-text-primary);font:500 15px/20px var(--mt-font-ui);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:var(--mt-space-xs)}
-.matchday-presets button:hover,.search-categories>button:hover,.mt-chip:hover{background:var(--mt-color-background-secondary)}
-.matchday-presets button[aria-pressed=true],.search-categories>button[aria-pressed=true],.mt-chip[aria-pressed=true]{background:var(--mt-color-surface-brand);border-color:var(--mt-color-surface-brand);color:var(--mt-color-text-inverse)}
-.matchday-presets button[aria-pressed=true]::before,.search-categories>button[aria-pressed=true]::before,.mt-chip[aria-pressed=true]::before{content:"";width:14px;height:14px;flex:none;background:var(--mt-color-accent-gold);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%223%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M20 6 9 17l-5-5%22/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%223%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M20 6 9 17l-5-5%22/%3E%3C/svg%3E") center/contain no-repeat}
+.matchday-presets button:hover,.mt-sport-filter button:hover,.search-categories>button:hover,.mt-chip:hover{background:var(--mt-color-background-secondary)}
+.matchday-presets button[aria-pressed=true],.mt-sport-filter button[aria-pressed=true],.search-categories>button[aria-pressed=true],.mt-chip[aria-pressed=true]{background:var(--mt-color-surface-brand);border-color:var(--mt-color-surface-brand);color:var(--mt-color-text-inverse)}
+.matchday-presets button[aria-pressed=true]::before,.mt-sport-filter button[aria-pressed=true]::before,.search-categories>button[aria-pressed=true]::before,.mt-chip[aria-pressed=true]::before{content:"";width:14px;height:14px;flex:none;background:var(--mt-color-accent-gold);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%223%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M20 6 9 17l-5-5%22/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%223%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M20 6 9 17l-5-5%22/%3E%3C/svg%3E") center/contain no-repeat}
 .matchday-presets{gap:var(--mt-space-sm);margin-bottom:var(--mt-space-md)}
 
 /* ---- Inputs, selects and search (Figma: Search field) ---- */
@@ -654,3 +654,9 @@
 .daily-picks-experimental{margin-top:.75rem;font-size:.8125rem;color:var(--mt-color-text-tertiary)}
 .daily-picks-experimental summary{cursor:pointer;min-height:2.25rem;display:flex;align-items:center}
 .pick-experimental{margin:.25rem 0 0;font-size:.75rem;color:#8a5a00}
+
+/* Sport filter and basketball rows (homepage): reuse the matchday chips and the compact fixture row. */
+.mt-sport-filter{display:flex;flex-wrap:wrap;gap:var(--mt-space-xs);margin:var(--mt-space-sm) 0 0}
+.mt-bb-badge{display:inline-grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:var(--mt-color-background-secondary);border:1px solid var(--mt-color-border-default,currentColor);font:600 .625rem/1 var(--mt-font-ui);letter-spacing:.02em;color:var(--mt-color-text-secondary)}
+.mt-bb-league{font:600 .875rem/1.2 var(--mt-font-ui);color:var(--mt-color-text-primary)}
+.mt-bb-note{margin:var(--mt-space-xs) var(--mt-space-md) var(--mt-space-sm);font:400 .75rem/1.4 var(--mt-font-ui);color:var(--mt-color-text-secondary)}
