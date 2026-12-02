@@ -236,7 +236,7 @@ test('standings normalization validates the envelope; jobs are scheduled hourly 
   assert.ok(CRON_JOBS['0 * * * *'].includes('fivedollar'));
   assert.ok(CRON_JOBS['20 */3 * * *'].includes('fivedollar-details'));
   const hourly = CRON_JOBS['0 * * * *'];
-  assert.equal(hourly.at(-1), 'fivedollar', 'the licensed provider runs last and only uses time the other stages leave');
+  assert.equal(hourly[hourly.indexOf('models') + 1], 'fivedollar', 'upcoming-fixture discovery runs straight after forecasting (it ran last and was starved, 2026-12-02)'); assert.ok(['snapshots', 'ai-shadow', 'media', 'basketball'].every(j => hourly.indexOf(j) > hourly.indexOf('fivedollar')), 'before every optional stage');
   for (const stage of ['fixtures', 'results']) assert.ok(hourly.indexOf(stage) < hourly.indexOf('research'), `fresh ${stage} precede paid research`);
   for (const stage of ['models', 'media', 'basketball', 'analysis-states', 'fivedollar']) assert.ok(hourly.indexOf('research') < hourly.indexOf(stage), `bounded research runs before the elastic ${stage} stage, which would otherwise use its start window`);
   const three = CRON_JOBS['20 */3 * * *'];
@@ -551,5 +551,30 @@ test('records sharing a canonical fixture through unified identities supply the 
     await w.store.run("UPDATE fixture_identities SET canonical_id=?,verification='provider-scoped' WHERE fixture_id='fivedollar:79'", c);
     const state = await liveSnapshot(w.store, 'livescore:79');
     assert.deepEqual([state.fixture.status, state.fixture.homeScore, state.fixture.awayScore], ['FT', 2, 0]);
+  } finally { w.sqlite.close(); }
+});
+
+test('late live-provider record links to the already imported upcoming fixture (one public match); look-alikes stay separate', async () => {
+  const {relinkNearbyFdfa} = await import('../../lib/football/fivedollar.mjs');
+  const w = await world({start: '2026-11-20T17:00:00Z'});
+  try {
+    const catalog = new Map(LEAGUES.map(l => [l.id, l]));
+    const ours = normalizeFdfaFixture(raw(11, 'scheduled'), catalog);
+    const women = normalizeFdfaFixture(raw(12, 'scheduled', {teams: {home: {id: 30, name: 'Accra Lions'}, away: {id: 40, name: 'Hearts of Oak'}}}), catalog);
+    await w.service.saveFixtures([ours, women]);   // imported days ahead by the 7-day download
+    const asLive = (f, id, home, away) => ({...f, id: `livescore:${id}`, provider: 'livescore', externalId: String(id), status: 'NS',
+      home: {...f.home, id: `livescore:t${id}h`, provider: 'livescore', name: home}, away: {...f.away, id: `livescore:t${id}a`, provider: 'livescore', name: away},
+      competition: {...f.competition, id: 'livescore:100', provider: 'livescore', seasons: [{...f.competition.seasons[0], id: 'livescore:100:2026', competitionId: 'livescore:100'}]}, seasonId: 'livescore:100:2026'});
+    const late = asLive(ours, 51, 'Team 10', 'Team 20'), lookalike = asLive(women, 52, 'Accra Lions Women', 'Hearts of Oak Women');
+    await w.service.saveFixtures([late, lookalike]);   // live-only discovery, minutes before kickoff
+    const canon = async id => (await w.store.one('SELECT canonical_id FROM fixture_identities WHERE fixture_id=?', id)).canonical_id;
+    const r = await relinkNearbyFdfa(w.service);
+    assert.equal(r.linked, 1, JSON.stringify(r));
+    assert.equal(await canon(ours.id), await canon(late.id), 'the late record joins the imported fixture');
+    assert.notEqual(await canon(women.id), await canon(lookalike.id), "women's team record is not merged with the men's fixture");
+    const rows = (await w.store.all('SELECT payload FROM fixtures WHERE id IN (?,?)', ours.id, late.id)).map(x => JSON.parse(x.payload));
+    assert.equal((await w.service.deduplicateFixtures(rows)).length, 1, 'one public match');
+    assert.ok(await w.store.one('SELECT id FROM fixtures WHERE id=?', late.id), 'the original provider record is kept');
+    assert.equal((await relinkNearbyFdfa(w.service)).linked, 0, 'idempotent');
   } finally { w.sqlite.close(); }
 });

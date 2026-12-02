@@ -16,7 +16,7 @@ export function useLiveMatch(id:string){
    source.onopen=()=>{connected=true;clearTimeout(grace);setConnection('live');};source.onerror=()=>{connected=false;clearTimeout(grace);grace=setTimeout(()=>{if(!connected)setConnection('reconnecting');},10000);};
    source.addEventListener('match',event=>{try{apply(JSON.parse((event as MessageEvent).data));}catch{}});
   }
-  const timer=setInterval(()=>{if(!connected&&!document.hidden)void read();},30000);
+  const timer=setInterval(()=>{if(!connected&&!document.hidden)void read();},10000);
   return()=>{stopped=true;controller.abort();source?.close();clearInterval(timer);};
  },[id]);
  return snapshot?.id===id?{...snapshot.value,connection}:null;

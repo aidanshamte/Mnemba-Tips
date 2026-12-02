@@ -43,9 +43,11 @@ test('background and public presentation wrappers have the same evidence revisio
 });
 
 test('model sweep prioritizes current fixtures without excluding later schedules',async()=>{
- const {store,sqlite}=database();store.now=()=>Date.parse('2026-09-10T12:00:00Z');
+ const {store,sqlite}=database();let t=Date.parse('2026-09-10T12:00:00Z');store.now=()=>t;
  try{await store.init();const service=new IntelligenceService(store);await service.initialize();
  await service.saveFixtures([normalizeFixture('api-football',apiFixture(6100,'NS','2025-01-01')),normalizeFixture('api-football',apiFixture(6101,'NS','2026-09-11')),normalizeFixture('api-football',apiFixture(6102,'NS','2027-01-01'))]);
- const {ModelLab}=await import('../../lib/football/model-lab.mjs');const lab=new ModelLab(service),seen=[];lab.capture=async f=>{seen.push(f.id);return{state:'abstained'}};await lab.update();assert.deepEqual(seen,['api-football:6101','api-football:6102']);
+ const {ModelLab}=await import('../../lib/football/model-lab.mjs');const lab=new ModelLab(service),seen=[];lab.capture=async f=>{seen.push(f.id);return{state:'abstained'}};await lab.update();assert.deepEqual(seen,['api-football:6101'],'the daily sweep covers the next 8 days');
+ // A later schedule is not excluded: it enters the sweep once within 8 days of kickoff (window bounded 2026-12-02).
+ t=Date.parse('2026-12-26T12:00:00Z');seen.length=0;await lab.update();assert.deepEqual(seen,['api-football:6102']);
  }finally{sqlite.close()}
 });
