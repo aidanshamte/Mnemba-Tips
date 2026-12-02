@@ -165,5 +165,10 @@ test('learning runs without visitors: hourly stage after results, live-worker ti
     w.set(w.now() + 3 * H); await final(w, 8, '2026-11-20T00:00:00Z', 15, 26, 2, 2);
     const t = await profileTick(w.service); assert.equal(t.state, 'success'); assert.equal(t.football.applied, 1); assert.ok(t.latency.medianMin >= 0, 'latency measured');
     const rep = await profileReport(w.store, 0); assert.equal(rep.football.updates, 2); assert.match(rep.numericUse, /Shadow only/);
+    assert.equal(st.scope, 'full'); w.set(w.now() + H); await final(w, 9, '2026-11-20T01:00:00Z', 25, 15, 0, 3);
+    const st2 = await teamProfilesStage(w.service); assert.equal(st2.scope, 'recent', 'hourly runs scan recent finals once caught up'); assert.equal(st2.football.applied, 1);
+    // A corrected final is still found through the recent-window corrections query.
+    w.set(w.now() + 60000); await final(w, 9, '2026-11-20T01:00:00Z', 25, 15, 4, 3); w.set(w.now() + 60000);
+    const st3 = await teamProfilesStage(w.service); assert.equal(st3.football.corrections, 1);
   } finally { w.sqlite.close(); }
 });
