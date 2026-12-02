@@ -386,7 +386,7 @@
 .intel .match-hero .match-score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--mt-space-xl);margin:var(--mt-space-xl) 0;font-family:var(--mt-font-display);letter-spacing:0}
 .intel .match-hero .match-score>a{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0;color:var(--mt-color-text-inverse)}
 .intel .match-hero .match-score .football-identity{flex-direction:column;gap:var(--mt-space-sm);font-size:1.0625rem;line-height:1.375rem;font-weight:650;font-family:var(--mt-font-ui)}
-.intel .match-hero .match-score .football-identity>span:last-child{overflow-wrap:anywhere}
+.intel .match-hero .match-score .football-identity>span:last-child{overflow-wrap:break-word;word-break:normal;hyphens:auto;-webkit-hyphens:auto}
 .intel .match-hero .match-score>strong{font:650 var(--mt-type-score-size)/var(--mt-type-score-line) var(--mt-font-ui);color:var(--mt-color-text-inverse);font-variant-numeric:tabular-nums;white-space:nowrap}
 .intel .match-hero .identity-badge.mnemba-fallback{color:var(--mt-color-text-inverse-secondary)}
 .intel .match-hero .match-score .identity-badge{--badge-size:96px}
