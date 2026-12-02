@@ -59,7 +59,7 @@ test('started matches keep the pick published before kickoff, marked in play / f
     await service.read(new URLSearchParams({view: 'matchday', from: '2026-11-28', to: '2026-11-28', timezone: 'UTC'}));
     const listed = await w.store.all('SELECT published_at FROM recommendation_lists');
     assert.equal(listed.length, 1, 'published once');
-    w.store.now = () => Date.parse('2026-11-28T12:30:00Z');
+    w.store.now = () => Date.parse('2026-11-28T11:30:00Z');  // third match (12:00) is genuinely still to start
     await service.saveFixtures([normalizeFixture('api-football', apiFixture(6000, 'FT', '2026-11-28T10:00:00Z', 100, 200)), normalizeFixture('api-football', apiFixture(6001, '2H', '2026-11-28T11:00:00Z', 101, 201))]);
     await w.store.run("DELETE FROM football_cache WHERE id LIKE 'matchday:%'");
     w.store.readOnly = true;
@@ -104,5 +104,19 @@ test('a published pick settles when its final arrives through the live path, onl
     const g = await w.store.all('SELECT fixture_id,payload FROM recommendation_grades');
     assert.equal(g.length, 1, 'only the finished match is settled'); assert.equal(g[0].fixture_id, fx[0].id);
     assert.equal(JSON.parse(g[0].payload).settlement, 'win', 'over 1.5 with 3 goals');
+  } finally { w.sqlite.close(); }
+});
+
+test('fail closed: a qualifying recommendation on an untrackable (date-only) fixture is experimental, never a primary pick', async () => {
+  const {w, fx} = await day(2);
+  try {
+    w.store.readOnly = false;
+    const p = JSON.parse((await w.store.one('SELECT payload FROM fixtures WHERE id=?', fx[0].id)).payload);
+    await w.store.run('UPDATE fixtures SET payload=? WHERE id=?', JSON.stringify({...p, kickoffPrecision: 'date'}), fx[0].id);
+    await w.store.run("DELETE FROM football_cache WHERE id LIKE 'matchday:%'"); w.store.readOnly = true;
+    const md = await new IntelligenceService(w.store, {}).read(new URLSearchParams({view: 'matchday', from: '2026-11-28', to: '2026-11-28', timezone: 'UTC'}));
+    assert.ok(!md.picks.some(x => x.fixture.id === fx[0].id), 'not a primary pick');
+    assert.match(md.experimental.find(x => x.fixture.id === fx[0].id)?.reason ?? '', /Kickoff time unverified/);
+    assert.ok(md.picks.some(x => x.fixture.id === fx[1].id), 'the trackable match keeps its pick');
   } finally { w.sqlite.close(); }
 });
