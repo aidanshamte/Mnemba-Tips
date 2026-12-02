@@ -135,3 +135,20 @@ test('conflict rules: a stale observation is not a disagreement; different final
     assert.ok((await open()).includes('startsAt'), 'kickoffs more than three hours apart conflict');
   } finally { w.sqlite.close(); }
 });
+
+test('a regulation-time final and an after-extra-time final are compared like with like (0-0 FT and 1-0 AET agree)', async () => {
+  const w = await world();
+  try {
+    const a = {...normalizeFixture('api-football', apiFixture(4600, 'FT', KICKOFF)), homeScore: 0, awayScore: 0};
+    const b = {...normalizeFixture('api-football', apiFixture(4601, 'AET', KICKOFF, 31, 41)), provider: 'livescore', homeScore: 1, awayScore: 0};
+    await w.service.saveFixtures([a, b]);
+    const canonical = (await w.store.one('SELECT canonical_id FROM fixture_identities WHERE fixture_id=?', a.id)).canonical_id;
+    await w.store.run('UPDATE fixture_identities SET canonical_id=? WHERE fixture_id=?', canonical, b.id);
+    await w.service.evidence.conflicts(canonical);
+    assert.deepEqual((await w.store.all("SELECT field FROM evidence_conflicts WHERE entity_id=? AND status='open'", canonical)).map(r => r.field), [], 'no false score conflict');
+    const c = {...normalizeFixture('api-football', apiFixture(4602, 'FT', KICKOFF, 32, 42)), provider: 'thesportsdb', homeScore: 1, awayScore: 0};
+    await w.service.saveFixtures([c]); await w.store.run('UPDATE fixture_identities SET canonical_id=? WHERE fixture_id=?', canonical, c.id);
+    await w.service.evidence.conflicts(canonical);
+    assert.deepEqual((await w.store.all("SELECT field FROM evidence_conflicts WHERE entity_id=? AND status='open'", canonical)).map(r => r.field), ['homeScore'], 'two regulation finals that differ still conflict');
+  } finally { w.sqlite.close(); }
+});
