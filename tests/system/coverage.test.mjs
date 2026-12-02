@@ -47,3 +47,25 @@ test('paired comparison uses the same capture and reports matches graded for onl
     assert.ok(d.operations.coverage && d.operations.coverage.eligibilityVersion === COVERAGE_ELIGIBILITY);
   } finally { w.sqlite.close(); }
 });
+
+test('starvation: date-only exploratory work is capped and not repeated; the batch window stays bounded; discovery precedes optional stages', async () => {
+  const {CRON_JOBS} = await import('../../lib/football/scheduled.mjs');
+  const hourly = CRON_JOBS['0 * * * *'], at = j => hourly.indexOf(j);
+  assert.ok(at('models') < at('fivedollar') && ['ai-shadow', 'media', 'basketball', 'snapshots'].every(j => at('fivedollar') < at(j)), 'upcoming-fixture discovery runs before optional stages');
+  const w = await world('2026-09-10T12:00:00Z');
+  try {
+    await w.service.saveFixtures([1, 2, 3, 4, 5, 6].map(i => normalizeFixture('api-football', apiFixture(9500 + i, 'FT', `2026-09-0${i}T12:00:00Z`))));
+    const dated = Array.from({length: 30}, (_, i) => ({...normalizeFixture('api-football', apiFixture(9600 + i, 'NS', `2026-09-11T${String(10 + (i % 12)).padStart(2, '0')}:00:00Z`, 500 + i, 600 + i)), kickoffPrecision: 'date'}));
+    const far = normalizeFixture('api-football', apiFixture(9700, 'NS', '2028-05-01T12:00:00Z', 700, 701));
+    await w.service.saveFixtures([...dated, far]);
+    const lab = new ModelLab(w.service), first = await lab.update({pageSize: 50});
+    assert.ok(first.exploratory <= 10 && first.deferred >= 20, `at most 10 exploratory estimates per run (got ${first.exploratory}, deferred ${first.deferred})`);
+    const batch = await w.store.one('SELECT window_end FROM analysis_batches ORDER BY updated_at DESC LIMIT 1');
+    assert.ok(Number(batch.window_end) <= w.now() + 8 * 86400000 + 1, 'a far-future fixture no longer stretches the batch window');
+    w.advance(3600000);
+    const ids = (await w.store.all("SELECT fixture_id FROM analysis_processing WHERE state='exploratory'")).map(r => r.fixture_id);
+    await lab.update({pageSize: 50});
+    const again = await w.store.all(`SELECT fixture_id FROM analysis_processing WHERE state='exploratory' AND attempted_at>? AND fixture_id IN (${ids.map(() => '?').join(',') || "''"})`, w.now() - 1000, ...ids);
+    assert.equal(again.length, 0, 'an unchanged date-only fixture is not re-estimated within 24 h');
+  } finally { w.sqlite.close(); }
+});

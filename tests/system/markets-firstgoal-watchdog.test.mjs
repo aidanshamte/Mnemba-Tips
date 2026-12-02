@@ -124,3 +124,46 @@ test('grading: a short kickoff delay keeps a genuine pre-match forecast; earlier
     assert.ok(await w.store.one("SELECT id FROM analysis_grades WHERE id='fc-9501'"));
   } finally { w.sqlite.close(); }
 });
+
+test('experiment freeze: evaluation starts at the stored parameter creation time, not the nominal cutoff', async () => {
+  const w = await world('2026-11-20T00:00:00Z');
+  try {
+    const fx = [];
+    for (let i = 0; i < 220; i++) fx.push(normalizeFixture('api-football', apiFixture(30000 + i, 'FT', new Date(Date.parse('2026-10-01T12:00:00Z') + i * 4 * 3600000).toISOString(), 100 + (i % 40), 200 + (i % 37))));
+    const early = normalizeFixture('api-football', apiFixture(39998, 'FT', new Date(SHADOW_POLICY.freezeAt + 20 * 3600000).toISOString(), 100, 200));
+    const late = normalizeFixture('api-football', apiFixture(39999, 'FT', new Date(SHADOW_POLICY.freezeAt + 22 * 3600000).toISOString(), 101, 201));
+    await w.service.saveFixtures([...fx, early, late]);
+    const put = (f, asOf, xg) => w.store.run('INSERT INTO analysis_forecasts(id,fixture_id,model_version,as_of,kickoff_at,max_known_at,training_allowed,payload,evidence_ids) VALUES(?,?,?,?,?,?,?,?,?)', `${f.id}-${asOf}`, f.id, 'poisson-temporal-1', asOf, f.startsAt, asOf, 1, JSON.stringify({expectedGoals: xg}), '{}');
+    for (const [i, f] of fx.entries()) await put(f, f.startsAt - 3600000, i % 2 ? [2.1, 0.7] : [1.0, 1.3]);
+    await put(early, SHADOW_POLICY.freezeAt + 3600000, [2.0, 0.6]);      // after the nominal cutoff, before parameters existed
+    w.set(SHADOW_POLICY.freezeAt + 13 * 3600000);                         // parameters actually written at 13:00
+    const p = await shadowPolicyParameters(w.store);
+    assert.equal(p.createdAt, w.now()); assert.match(p.paramHash, /^[0-9a-f]{64}$/); assert.equal(p.dataCutoff, SHADOW_POLICY.freezeAt);
+    await put(late, SHADOW_POLICY.freezeAt + 14 * 3600000, [2.0, 0.6]);
+    w.set(SHADOW_POLICY.freezeAt + 30 * 3600000);
+    const ev = await shadowPolicyEvaluation(w.store, SHADOW_POLICY.freezeAt - 86400000, w.now());
+    assert.equal(ev.cohortStart, p.createdAt); assert.equal(ev.forecasts, 1, 'the forecast made before the parameters existed is not counted');
+  } finally { w.sqlite.close(); }
+});
+
+test('watchdog: deadline-aware forecast check and a single recovery notice after an alert', async () => {
+  const w = await world('2026-12-02T16:00:00Z');
+  try {
+    const now = w.now(), run = (cron, at) => w.store.run('INSERT INTO cron_runs(id,cron,scheduled_at,started_at,finished_at,state,payload) VALUES(?,?,?,?,?,?,?)', `${cron}:${at}`, cron, at, at, at + 60000, 'success', '[]');
+    for (const [c, ago] of [['0 * * * *', 0.5], ['20 */3 * * *', 2], ['40 3 * * *', 12]]) await run(c, now - ago * 3600000);
+    await w.store.run("INSERT INTO daily_reports(id,report_date,timezone,version,generated_at,policy,payload) VALUES('r','2026-12-01','America/New_York',1,?,'p','{}')", now - 3 * 3600000);
+    w.set(now - 3 * 3600000); const soon = normalizeFixture('api-football', apiFixture(9901, 'NS', new Date(now + 60 * 60000).toISOString(), 801, 802)), other = normalizeFixture('api-football', apiFixture(9902, 'NS', new Date(now + 30 * 3600000).toISOString(), 803, 804)); await w.service.saveFixtures([soon, other]); w.set(now);
+    await w.store.run('UPDATE fixtures SET updated_at=?', now);  // feeds fresh; one unrelated forecast just captured
+    await w.store.run("INSERT INTO analysis_forecasts(id,fixture_id,model_version,as_of,kickoff_at,max_known_at,training_allowed,payload,evidence_ids) VALUES('fc-other',?,'poisson-temporal-1',?,?,?,1,'{}','{}')", other.id, now, other.startsAt, now);
+    const c = await watchdogChecks(w.store);
+    assert.equal(c.info.dueWithin90Min, 1); assert.ok(c.problems.some(p => /kick off within 3 h without a forecast/.test(p)), JSON.stringify(c.problems));
+    const sent = [];
+    w.service.env = {IDENTITY_ENDPOINT: 'http://identity.local/token', IDENTITY_HEADER: 'h', MNEMBA_EMAIL_ENDPOINT: 'https://acs-x.unitedstates.communication.azure.com', MNEMBA_EMAIL_SENDER: 'DoNotReply@x.azurecomm.net', MNEMBA_REPORT_RECIPIENTS: 'a@example.com', MNEMBA_EMAIL_POLL_MS: '1'};
+    const fetcher = async (url, init = {}) => { if (String(url).startsWith('http://identity.local')) return Response.json({access_token: 't'}); if (String(url).includes('/emails:send')) { sent.push(JSON.parse(init.body).content.subject); return Response.json({id: 'op', status: 'Running'}, {status: 202}); } if (String(url).includes('/emails/operations/')) return Response.json({status: 'Succeeded'}); throw Error('unexpected ' + url); };
+    await watchdogStage(w.service, {fetcher}); assert.equal(sent.length, 1); assert.match(sent[0], /alert/);
+    await w.store.run("INSERT INTO analysis_processing(batch_id,fixture_id,state,payload,attempted_at) VALUES('b',?,'abstained','{\"reason\":\"Three recorded results per team are needed\"}',?)", soon.id, now + 60000);
+    w.set(now + 120000);
+    const r = await watchdogStage(w.service, {fetcher}); assert.equal(r.state, 'recovered', JSON.stringify(r.problems)); assert.equal(sent.length, 2); assert.match(sent[1], /recovered/);
+    const again = await watchdogStage(w.service, {fetcher}); assert.equal(again.state, 'healthy'); assert.equal(sent.length, 2, 'the recovery notice is sent once');
+  } finally { w.sqlite.close(); }
+});
