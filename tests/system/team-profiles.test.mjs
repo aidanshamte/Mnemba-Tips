@@ -84,8 +84,9 @@ test('corners and cards update later when they arrive; missing statistics never 
     await processProfiles(w.service);
     const h = await prof(w, f.home.id); assert.deepEqual([h.corners.for, h.corners.against, h.corners.n, h.cards.for], [7, 3, 1, 2]); assert.equal(h.matches, 1, 'statistics do not count as another match');
     w.set(Date.parse('2026-11-23T00:00:00Z')); await processProfiles(w.service);
-    const miss = await w.store.one("SELECT state,payload FROM profile_updates WHERE family='stats' AND state='missing'"); void g;
-    assert.equal(miss.state, 'missing'); assert.deepEqual(JSON.parse(miss.payload).missing, ['corners', 'cards']);
+    const miss = await w.store.all("SELECT family,payload FROM profile_updates WHERE state='missing' ORDER BY family"); void g;
+    assert.deepEqual(miss.map(r => r.family), ['cards', 'corners'], 'each statistic is recorded missing on its own, never as zero');
+    assert.equal(JSON.parse(miss[0].payload).value, null);
   } finally { w.sqlite.close(); }
 });
 
