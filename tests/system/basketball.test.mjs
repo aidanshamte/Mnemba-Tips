@@ -96,7 +96,9 @@ test('stage: sync through the provider, immutable pre-game predictions, idempote
     w.at(Date.parse('2026-11-28T04:00:00Z'));
     await saveGames(w.store, [normalizeGame(bdl(9001, '2026-11-28T00:30:00Z', 1, 4, 118, 101, {season: 2026}), w.store.now())]);
     await basketballStage(w.service); await basketballStage(w.service);
-    assert.equal(Number((await w.store.one('SELECT COUNT(*) n FROM basketball_grades')).n), 1);
+    assert.equal(Number((await w.store.one("SELECT COUNT(*) n FROM basketball_grades x JOIN basketball_predictions p ON p.id=x.prediction_id WHERE p.model_version='bball-elo-2'")).n), 1);
+    // The team-profile shadow prediction (never shown) is graded separately, once.
+    assert.ok(Number((await w.store.one("SELECT COUNT(*) n FROM basketball_grades x JOIN basketball_predictions p ON p.id=x.prediction_id WHERE p.model_version='profile-basketball-1'")).n) <= 1);
     const v = await basketballView(w.service);
     assert.equal(v.configured, true); assert.ok(v.historicalGames >= 840); assert.ok(v.standings.length === 2);
     assert.equal(v.evaluation.state, 'evaluated');
