@@ -4,7 +4,8 @@
 // specific limitation) and a link to the game page. Reads shared server data only; never triggers provider calls.
 // Refresh: every 10 s while a game is live, otherwise every 60 s; one request at a time, paused while the page is
 // hidden and refreshed immediately on return; 8 s timeout and exponential backoff after errors.
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useState} from 'react';
+import {createPoller,liveDelay} from '@/lib/poller.mjs';
 import {ChevronRight} from 'lucide-react';
 import LocalTime from './local-time';
 import {StatusTag,matchStatusKind,StatePanel} from './mt-ui';
@@ -13,7 +14,7 @@ type Pick={key:string;selection:string;label:string;probability:number;line?:num
 type Game={id:string;startsAt:number;status:string;phase:'upcoming'|'live'|'finished';period:number|null;clock:string|null;home:Side;away:Side;homeScore:number|null;awayScore:number|null;overtime:number;observedAt:number|null;
  prediction:{home:number;margin:number;total:number;selection:{state:string;pick?:Pick;reason?:string}|null}|null;result:{winnerCorrect:boolean;selection:(Pick&{result:string})|null}|null;limitation:string|null};
 export type BasketballDayData={games:Game[];counts:Record<string,number>;liveCheckedAt:number|null;note:string;query?:string;receivedAt?:number};
-export function nextDelay(data:BasketballDayData|null,failures:number){if(failures)return Math.min(300000,10000*2**failures);return data?.games.some(g=>g.phase==='live')?10000:60000;}
+export function nextDelay(data:BasketballDayData|null,failures:number){return liveDelay(Boolean(data?.games.some(g=>g.phase==='live')),failures);}
 const pct=(p:number)=>`${Math.round(p*100)}%`;
 function periodLabel(g:Game){if(g.status==='HT')return 'Half-time';if(g.phase!=='live')return undefined;const p=g.period??0;return `${p>4?`OT${p-4>1?p-4:''}`:`Q${p}`}${g.clock?` ${g.clock}`:''}`;}
 function Badge({side}:{side:Side}){return <span className="mt-bb-badge" aria-hidden="true">{(side.abbreviation??side.name).slice(0,3)}</span>;}
@@ -34,13 +35,12 @@ export function BasketballRow({g}:{g:Game}){
  </a>;
 }
 export function useBasketballDay(query:string,ready:boolean){
- const [data,setData]=useState<BasketballDayData|null>(null),[error,setError]=useState('');const busy=useRef(false),fails=useRef(0);
- useEffect(()=>{if(!ready)return;let timer:ReturnType<typeof setTimeout>|undefined,alive=true,last:BasketballDayData|null=null;
-  const schedule=()=>{clearTimeout(timer);if(alive&&!document.hidden)timer=setTimeout(load,nextDelay(last,fails.current));};
-  async function load(){if(busy.current||document.hidden)return;busy.current=true;try{const r=await fetch('/api/intelligence?view=basketball-day&'+query,{signal:AbortSignal.timeout(8000),cache:'no-store'});if(!r.ok)throw Error('Basketball data is temporarily unavailable.');const d=await r.json() as BasketballDayData;last={...d,query,receivedAt:Date.now()};if(alive){setData(last);setError('');}fails.current=0;}catch(e){fails.current++;if(alive)setError(String((e as Error).message||e));}finally{busy.current=false;schedule();}}
-  const onVisible=()=>{if(!document.hidden){clearTimeout(timer);void load();}};
-  document.addEventListener('visibilitychange',onVisible);void load();
-  return()=>{alive=false;clearTimeout(timer);document.removeEventListener('visibilitychange',onVisible);};},[query,ready]);
+ const [data,setData]=useState<BasketballDayData|null>(null),[error,setError]=useState('');
+ // A new poller per query: changing the date aborts the earlier request instead of waiting behind it.
+ useEffect(()=>{if(!ready)return;const p=createPoller({
+  request:async(signal:AbortSignal)=>{const r=await fetch('/api/intelligence?view=basketball-day&'+query,{signal,cache:'no-store'});if(!r.ok)throw Error('Basketball data is temporarily unavailable.');return {...(await r.json() as BasketballDayData),query,receivedAt:Date.now()};},
+  delay:nextDelay,onData:(d:BasketballDayData)=>{setData(d);setError('');},onError:(e:Error)=>setError(String(e?.message||e))});
+  return()=>p.stop();},[query,ready]);
  return {data:data?.query===query?data:null,error};
 }
 export default function BasketballDay({data,error}:{data:BasketballDayData|null;error:string}){

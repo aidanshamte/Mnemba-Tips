@@ -28,6 +28,8 @@ for (const n of [0, 1, 5, 6, 40]) test(`${n} qualifying matches: all ${n} return
   try {
     assert.equal(md.picks.length, n); assert.equal(md.picksTotal, n); assert.equal(md.summary.qualifying, n);
     assert.equal(md.summary.fixtures, md.count);
+    // Coverage counts are separate from qualification and add up for every not-started match.
+    assert.equal(md.summary.estimates + md.summary.insufficientEvidence + md.summary.awaitingProcessing, md.summary.awaitingKickoff); assert.ok(md.summary.estimates >= md.summary.qualifying); assert.equal(typeof md.summary.forecastSavedBeforeKickoff, 'number');
     assert.equal(featuredFixtures(featuredPool(md)).length, n, 'carousel reaches every pick, including the sixth and later');
     if (!n) assert.match(md.note, /No qualifying picks yet/);
     for (const p of md.picks) { assert.ok(p.recommendation.primary); assert.equal(p.phase, 'upcoming'); assert.equal('analysis' in p, false, 'no per-pick model work or archive in the visitor path'); }

@@ -567,6 +567,7 @@
 .intel .intel-filters label,.intel .intel-filters>select{min-height:44px;padding:0 var(--mt-space-md);font-size:1rem;line-height:1.5}
 .intel .intel-filters{gap:var(--mt-space-sm);margin:var(--mt-space-sm) 0}
 .intel .intel-main>p.mt-summary,.intel .mt-summary{margin:var(--mt-space-sm) 0;font:400 .8125rem/1.4 var(--mt-font-ui);color:var(--mt-color-text-secondary)}
+.intel .mt-coverage-line{margin:calc(-1 * var(--mt-space-xs)) 0 var(--mt-space-sm);font:400 .75rem/1.4 var(--mt-font-ui);color:var(--mt-color-text-secondary)}
 .intel .mt-filter-notice{margin:0 0 var(--mt-space-sm);font:400 .8125rem/1.4 var(--mt-font-ui);gap:var(--mt-space-xs)}
 .intel .mt-filter-notice strong{font-weight:600;color:var(--mt-color-text-primary)}
 .intel .mt-filter-notice button{font:500 .8125rem var(--mt-font-ui)}
