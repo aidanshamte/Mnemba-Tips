@@ -661,3 +661,35 @@
 .mt-bb-badge{display:inline-grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:var(--mt-color-background-secondary);border:1px solid var(--mt-color-border-default,currentColor);font:600 .625rem/1 var(--mt-font-ui);letter-spacing:.02em;color:var(--mt-color-text-secondary)}
 .mt-bb-league{font:600 .875rem/1.2 var(--mt-font-ui);color:var(--mt-color-text-primary)}
 .mt-bb-note{margin:var(--mt-space-xs) var(--mt-space-md) var(--mt-space-sm);font:400 .75rem/1.4 var(--mt-font-ui);color:var(--mt-color-text-secondary)}
+
+/* Matches & analysis (2026-12-03): one list of every public match with its analysis line. */
+.mt-matches{display:flex;flex-direction:column;gap:var(--mt-space-md)}
+.mt-sport-tag{display:inline-block;font:600 11px/16px var(--mt-font-ui);letter-spacing:.04em;text-transform:uppercase;padding:0 6px;border-radius:999px;background:var(--mt-color-action-subtle);color:var(--mt-color-text-primary);vertical-align:middle}
+.mt-sport-block{display:flex;flex-direction:column;gap:var(--mt-space-sm)}
+.mt-sport-head{display:flex;align-items:center;justify-content:space-between;gap:var(--mt-space-md)}
+.mt-sport-head h3{margin:0;font:600 16px/22px var(--mt-font-ui)}
+.mt-sport-head a{display:inline-flex;align-items:center;gap:2px;font:500 14px/20px var(--mt-font-ui);color:var(--mt-color-text-link)}
+.mt-counts{margin:var(--mt-space-xs) 0}
+.mt-counts ul{list-style:none;margin:var(--mt-space-xs) 0 0;padding:0;display:flex;flex-direction:column;gap:2px;font:400 14px/20px var(--mt-font-ui);color:var(--mt-color-text-secondary)}
+.mt-counts strong{color:var(--mt-color-text-primary)}
+.mt-active-filters{display:flex;flex-wrap:wrap;gap:var(--mt-space-xs);margin:var(--mt-space-xs) 0}
+.mt-chip-reset{font-weight:600}
+.mt-more-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--mt-space-md);margin:var(--mt-space-sm) 0;font:400 14px/20px var(--mt-font-ui);color:var(--mt-color-text-secondary)}
+.mt-fixture-card{grid-column:1 / -1;display:flex;flex-direction:column;gap:2px;min-width:0;padding:6px 10px;border-radius:var(--mt-radius-md,8px);background:var(--mt-color-background-secondary);font:400 13px/18px var(--mt-font-ui);color:var(--mt-color-text-secondary)}
+.mt-card-pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;color:var(--mt-color-text-primary)}
+.mt-card-kicker{font:600 11px/16px var(--mt-font-ui);letter-spacing:.04em;text-transform:uppercase;color:var(--mt-color-text-secondary)}
+.mt-card-label{font-weight:650;overflow-wrap:anywhere}
+.mt-card-pct{font-weight:700;font-variant-numeric:tabular-nums}
+.mt-card-badge{font:500 11px/16px var(--mt-font-ui);padding:0 6px;border-radius:999px;border:1px solid var(--mt-color-border-default);color:var(--mt-color-text-secondary);white-space:nowrap}
+.mt-card-badge.is-qualified{border-color:var(--mt-color-state-success);color:var(--mt-color-state-success);background:var(--mt-color-state-success-subtle)}
+.mt-card-result{font:600 12px/16px var(--mt-font-ui)}
+.mt-card-won{color:var(--mt-color-prediction-correct)}
+.mt-card-lost{color:var(--mt-color-prediction-incorrect)}
+.mt-card-push{color:var(--mt-color-prediction-void)}
+.mt-card-reasons,.mt-card-limit{overflow-wrap:anywhere}
+.mt-card-limit{color:var(--mt-color-text-tertiary)}
+.mt-card-missing,.mt-card-unconfirmed,.mt-card-none,.mt-card-awaiting{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 8px;background:transparent;padding:0 2px}
+@media (max-width:767px){
+  .mt-fixture-row{grid-template-areas:"when when" "home score" "away score" "card card"}
+  .mt-fixture-card{grid-area:card}
+}
