@@ -143,3 +143,16 @@ test('match cards: saved forecasts are listed with zero qualifying picks; declin
     assert.equal(done.status, 'analysed'); assert.deepEqual(done.pick, c.pick); assert.ok(['won', 'lost', 'push'].includes(done.result), JSON.stringify(done));
   } finally { w.sqlite.close(); }
 });
+
+test('an unlinked second listing of an analysed match is flagged (not merged) and not counted as another match', async () => {
+  const w = await world();
+  try {
+    const {ModelLab} = await import('../../lib/football/model-lab.mjs'), {matchCards, cardCounts} = await import('../../lib/football/match-cards.mjs');
+    assert.equal((await new ModelLab(w.service).capture(w.full)).state, 'captured');
+    const dup = {...w.full, id: 'fivedollar:9001', provider: 'fivedollar', externalId: '9001'}, list = [w.full, dup, w.waiting];
+    const cards = await matchCards(w.store, list, {sameMatch: (a, b) => a.id === dup.id && b.id === w.full.id});
+    assert.equal(cards.get(w.full.id).status, 'analysed'); assert.equal(cards.get(dup.id).status, 'duplicate'); assert.equal(cards.get(dup.id).duplicateOf, w.full.id);
+    const c = cardCounts(list, cards); assert.equal(c.matches, 2); assert.equal(c.duplicate, 1);
+    assert.equal((await matchCards(w.store, list)).get(dup.id).status, 'awaiting', 'without a strict same-match signal nothing is flagged');
+  } finally { w.sqlite.close(); }
+});
