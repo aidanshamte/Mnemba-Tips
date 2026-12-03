@@ -10,10 +10,10 @@ import LocalTime from './local-time';
 import {StatusTag,matchStatusKind} from './mt-ui';
 type Side={id?:string;name?:string};
 type AnalysisState={state:'full'|'provisional'|'waiting';label:string;reason?:string;main?:{outcome:string;probability:number}|null};
-type Card={status:'analysed'|'missing'|'unconfirmed'|'awaiting'|'none';kind?:string;pick?:{label:string;probability:number;strength:'preference'|'lean'}|null;qualified?:boolean;validation?:string|null;reasons?:string[];limitation?:string|null;result?:string|null;reason?:string;early?:boolean};
+type Card={duplicateOf?:string;status:'analysed'|'missing'|'unconfirmed'|'awaiting'|'none'|'duplicate';kind?:string;pick?:{label:string;probability:number;strength:'preference'|'lean'}|null;qualified?:boolean;validation?:string|null;reasons?:string[];limitation?:string|null;result?:string|null;reason?:string;early?:boolean};
 type Fixture={card?:Card|null;id:string;status?:string;kickoffPrecision?:string;startsAt:number;homeScore?:number|null;awayScore?:number|null;home?:Side;away?:Side;competition?:{id?:string;name:string};competitionCanonical?:string;competitionName?:string;liveLabel?:string;analysisState?:AnalysisState};
 
-const STATUS_LABEL:Record<string,string>={missing:'Not enough data',unconfirmed:'Time unconfirmed',awaiting:'Awaiting analysis',none:'No pre-match forecast'};
+const STATUS_LABEL:Record<string,string>={missing:'Not enough data',unconfirmed:'Time unconfirmed',awaiting:'Awaiting analysis',none:'No pre-match forecast',duplicate:'Possible duplicate listing'};
 /** One compact analysis line: the strongest supported option and its chance, up to two reasons and one limitation. */
 export function CardLine({c,started}:{c?:Card|null;started:boolean}){
  if(!c)return null;
