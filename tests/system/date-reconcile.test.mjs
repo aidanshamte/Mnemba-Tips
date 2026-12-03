@@ -61,3 +61,17 @@ test('never merged: reverse fixture, women\'s or reserve team, several candidate
     assert.equal(markers('Arsenal Women'), 'women'); assert.equal(markers('Arsenal FC'), ''); assert.equal(markers('Jong Ajax U21'), 'u21');
   } finally { w.sqlite.close(); }
 });
+
+test('scheduled stage: runs late in the run without stopping at the stage deadline; a time-limit stop is incomplete, not success', async () => {
+  const w = await world('2026-12-01T00:00:00Z');
+  try {
+    const t1 = await timed(w, 21, '2026-12-02T19:30:00Z', 'Liverpool', 'Sunderland'), c1 = await calendar(w, 3, '2026-12-02', 'Liverpool FC', 'Sunderland AFC');
+    await sameCompetition(w);
+    // Production 2026-12-03: the stage started after the stage deadline had passed and reported success with 0 groups.
+    const stopped = await reconcileDateOnly(w.service, {deadline: w.now() - 1});
+    assert.equal(stopped.groups, 0); assert.equal(stopped.stoppedEarly, true); assert.equal(stopped.remaining, 1);
+    w.service.stageDeadline = w.now() - 1000; w.service.runDeadline = w.now() + 120000;
+    await w.service.sync('date-reconcile');
+    assert.equal(await canon(w, c1.id), await canon(w, t1.id), 'linked although the stage deadline had passed');
+  } finally { w.sqlite.close(); }
+});
