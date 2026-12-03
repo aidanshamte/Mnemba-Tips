@@ -115,3 +115,31 @@ test('full analyses get an immutable tracked forecast without waiting for the da
     assert.deepEqual(await w.store.all('SELECT id,as_of,kickoff_at,model_version,payload FROM analysis_forecasts WHERE fixture_id=?', w.full.id), rows, 'forecasts never rewritten');
   } finally { w.sqlite.close(); }
 });
+
+// 2026-12-03: rows showed nothing for 57 of 83 listed matches although 42 had saved forecasts (rows only read the hourly
+// state cache). Cards now come from the stored forecasts; a newly saved forecast is listed once the 60 s cache turns over.
+test('match cards: saved forecasts are listed with zero qualifying picks; declined and unprocessed matches say why', async () => {
+  const w = await world();
+  try {
+    const {ModelLab} = await import('../../lib/football/model-lab.mjs');
+    const first = await matchdayView(w.service, params()), card = (v, f) => v.fixtures.find(x => x.id === f.id).card;
+    assert.equal(card(first, w.full).status, 'awaiting', 'listed before any processing, with its status');
+    assert.equal(first.summary.cards.matches, 3);
+    assert.equal((await new ModelLab(w.service).capture(w.full)).state, 'captured');
+    w.at('2026-11-04T12:01:30Z'); // cache (60 s) expired: no hourly run needed
+    const next = await matchdayView(w.service, params()), c = card(next, w.full);
+    assert.equal(c.status, 'analysed'); assert.ok(c.pick?.label && c.pick.probability > 0 && c.pick.probability < 1, JSON.stringify(c));
+    assert.ok(c.reasons.length >= 1 && c.reasons.length <= 2 && c.limitation && c.validation);
+    assert.equal(c.qualified, false, 'never shown as validated without a qualifying record');
+    assert.equal(next.picks.length, 0, 'zero qualifying picks ...'); assert.equal(next.count, 3, '... still every match listed');
+    assert.equal(next.summary.cards.analysed, 1);
+    await w.service.sync('analysis-states'); w.at('2026-11-04T12:03:00Z');
+    const later = await matchdayView(w.service, params());
+    assert.equal(card(later, w.waiting).status, 'missing'); assert.match(card(later, w.waiting).reason, /earlier|data/i);
+    const counts = later.summary.cards; assert.equal(counts.matches, counts.analysed + counts.awaiting + counts.missing + counts.unconfirmed + counts.none, 'exclusive categories add up to the match count');
+    // Finished: the pre-match card stays, with its result; it is never re-chosen after kickoff.
+    w.at('2026-11-05T15:00:00Z'); await w.service.saveFixtures([{...w.full, status: 'FT', homeScore: 2, awayScore: 0}]);
+    const done = card(await matchdayView(w.service, params()), w.full);
+    assert.equal(done.status, 'analysed'); assert.deepEqual(done.pick, c.pick); assert.ok(['won', 'lost', 'push'].includes(done.result), JSON.stringify(done));
+  } finally { w.sqlite.close(); }
+});
