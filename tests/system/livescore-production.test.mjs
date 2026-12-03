@@ -50,3 +50,7 @@ test('real unpublished detail envelopes preserve data and defer only that match 
   const wrong=new LiveScoreAdapter({json:async()=>({Eid:'different',Incs:{}})},{MNEMBA_LIVESCORE_ENABLED:'1'});await assert.rejects(wrong.checkedDetail('incidents','1894365'),/identity mismatch/);
  }finally{sqlite.close();}
 });
+test('LiveScore short code AP (after penalties, seen in production 2026-12-03) is a final, not an unrecognized status',()=>{
+ const board=sample('scoreboard'),f=normalizeLiveScore({...board,Eps:'AP',Esid:'13'},board.Stg,config);
+ assert.equal(f.status,'PEN');
+});
