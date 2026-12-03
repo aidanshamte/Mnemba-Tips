@@ -122,7 +122,7 @@ test('match page uses the same qualification: an unqualified pick is labelled ex
     const f = normalizeFixture('api-football', apiFixture(9600, 'NS', '2026-09-11T12:00:00Z')); await w.service.saveFixtures([f]);
     await w.store.putCache('market-qualification:market-qualification-3', {}, 864e5);
     const m = await w.service.read(new URLSearchParams({view: 'match', id: f.id}));
-    if (m.recommendation?.primary) assert.match(m.recommendation.experimental, /No settled record|Kickoff/);
+    if (m.recommendation?.primary) assert.match(m.recommendation.experimental, /no settled published picks|Kickoff/);
     else assert.ok(m.recommendation, 'abstention is allowed');
   } finally { w.sqlite.close(); }
 });
