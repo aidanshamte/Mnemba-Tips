@@ -7,7 +7,7 @@ import {database} from '../football-db.mjs';
 import {IntelligenceService} from '../../lib/football/intelligence.mjs';
 import {normalizeGame, gameStatus, saveGames, syncBasketball, recentSeasons} from '../../lib/basketball/balldontlie.mjs';
 import {replay, features, evaluate, predict, fitCalibration, normInv} from '../../lib/basketball/model.mjs';
-import {basketballStage, basketballView, basketballGame} from '../../lib/basketball/service.mjs';
+import {basketballStage, basketballView, basketballGame, gradeBasketballFinals} from '../../lib/basketball/service.mjs';
 
 const team = (id, name, abbr, conference = 'East') => ({id, full_name: name, name, abbreviation: abbr, city: name, conference, division: 'Atlantic'});
 const T = [team(1, 'Alpha', 'ALP'), team(2, 'Bravo', 'BRV'), team(3, 'Charlie', 'CHA', 'West'), team(4, 'Delta', 'DEL', 'West')];
@@ -199,4 +199,43 @@ test('shadow features: unknown availability is null (never zero absences); known
   assert.equal(researchFeatures({sides: {home: 'reported', away: 'none_reported'}, availability: [{team: 'home', status: 'injured'}]}).absentDiff, 1);
   assert.equal(availabilityKnown({sides: {home: 'rejected', away: 'reported'}}), false);
   assert.equal(basketballFeatures({sides: {home: 'not_found', away: 'not_found'}, availability: []}).absentDiff, null);
+});
+
+test('next forecast consumes the newest result: a game is re-forecast after a team final, the published selection stays fixed, readers use the latest', async () => {
+  const history = seasons();
+  const fetcher = async url => { const u = new URL(url);
+    if (u.pathname.endsWith('/teams')) return Response.json({data: T});
+    if (u.searchParams.get('seasons[]')) return Response.json({data: [], meta: {}});
+    return Response.json({data: [bdl(9101, '2026-11-28T00:30:00Z', 1, 4, null, null, {season: 2026}), bdl(9102, '2026-11-29T00:30:00Z', 2, 1, null, null, {season: 2026})], meta: {}}); };
+  const w = await world({BALLDONTLIE_API_KEY: 'bdl-test-key'}, fetcher);
+  const rows = id => w.store.all("SELECT id,created_at,payload FROM basketball_predictions WHERE game_id=? AND model_version='bball-elo-2' ORDER BY created_at", id);
+  try {
+    for (const g of history) await w.store.upsert('basketball_games', {id: g.id, provider: 'balldontlie', external_id: g.id, league: 'NBA', season: g.season, starts_at: g.startsAt, status: g.status, period: 4, home_team_id: g.home.id, away_team_id: g.away.id, home_score: g.homeScore, away_score: g.awayScore, postseason: 0, payload: JSON.stringify(g), updated_at: 0});
+    await basketballStage(w.service);
+    const [first] = await rows('balldontlie:9102'); assert.ok(first, 'next game forecast before team 1 has played');
+    w.at(Date.parse('2026-11-27T13:00:00Z')); assert.equal((await basketballStage(w.service)).refreshed, undefined, 'no new result: no refresh');
+    // Team 1 finishes its game; the same hourly run learns it and re-forecasts team 1's next game.
+    w.at(Date.parse('2026-11-28T03:00:00Z'));
+    await saveGames(w.store, [normalizeGame(bdl(9101, '2026-11-28T00:30:00Z', 1, 4, 80, 130, {season: 2026}), w.store.now())]);
+    const r = await basketballStage(w.service);
+    assert.equal(r.refreshed, 1); assert.equal(r.graded, 2, 'production and shadow forecasts of the finished game');
+    const all = await rows('balldontlie:9102'); assert.equal(all.length, 2, 'earlier forecast kept as history');
+    const [a, b] = all.map(x => JSON.parse(x.payload));
+    assert.notEqual(a.winner.home, b.winner.home, 'the new result changed the forecast');
+    assert.deepEqual(b.selection, a.selection, 'published selection never re-chosen'); assert.equal(b.revision.supersedes, all[0].id);
+    assert.ok(await w.store.one("SELECT id FROM basketball_predictions WHERE game_id='balldontlie:9102' AND model_version='profile-basketball-1' AND created_at=?", w.store.now()), 'profile shadow refreshed too');
+    assert.equal((await basketballStage(w.service)).refreshed, undefined, 'one refresh per new result');
+    const g = await basketballGame(w.service, 'balldontlie:9102'); assert.equal(g.prediction.createdAt, Number(all[1].created_at), 'match page shows the latest');
+  } finally { w.sqlite.close(); }
+});
+
+test('settlement does not wait for the hourly stage: gradeBasketballFinals is idempotent', async () => {
+  const w = await world();
+  try {
+    await saveGames(w.store, [normalizeGame(bdl(9201, '2026-11-27T00:30:00Z', 1, 2, null, null, {season: 2026}), w.store.now())]);
+    await w.store.run('INSERT INTO basketball_predictions(id,game_id,model_version,created_at,starts_at,payload) VALUES(?,?,?,?,?,?)', 'p9201', 'balldontlie:9201', 'bball-elo-2', 1, Date.parse('2026-11-27T00:30:00Z'), JSON.stringify({winner: {home: 0.6, away: 0.4}, margin: {expected: 3}, total: {expected: 220}}));
+    assert.equal(await gradeBasketballFinals(w.store), 0, 'nothing to settle before the final');
+    await saveGames(w.store, [normalizeGame(bdl(9201, '2026-11-27T00:30:00Z', 1, 2, 110, 100, {season: 2026}), w.store.now())]);
+    assert.equal(await gradeBasketballFinals(w.store), 1); assert.equal(await gradeBasketballFinals(w.store), 0, 'idempotent');
+  } finally { w.sqlite.close(); }
 });

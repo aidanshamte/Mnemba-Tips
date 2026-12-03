@@ -5,6 +5,7 @@ import {liveTick,publishLive} from '../../lib/football/live.mjs';
 import {fdfaLiveTick} from '../../lib/football/fivedollar.mjs';
 import {sweepInplay} from '../../lib/football/inplay.mjs';
 import {basketballLiveTick} from '../../lib/basketball/balldontlie.mjs';
+import {gradeBasketballFinals} from '../../lib/basketball/service.mjs';
 import {profileTick} from '../../lib/football/team-profiles.mjs';
 import {workerLeadership} from '../../lib/football/worker-leader.mjs';
 const pool=createPool(),store=new Store(postgresDatabase(pool));let stopping=false,timer,wake,fdfaLive=0;
@@ -23,7 +24,7 @@ try{
    if(fdfa.state!=='not-due')console.log('mnemba_live_fdfa',JSON.stringify(fdfa));
    if(Number.isFinite(fdfa.live))fdfaLive=fdfa.live;
    result=await liveTick(service);
-   const bb=await basketballLiveTick(service).catch(e=>({state:'error',error:String(e.message).slice(0,160)}));if(!['idle','not-due','disabled'].includes(bb.state))console.log('mnemba_live_basketball',JSON.stringify(bb));
+   const bb=await basketballLiveTick(service).catch(e=>({state:'error',error:String(e.message).slice(0,160)}));/* Settle as soon as a verified final is stored (idempotent; previously waited for the hourly stage, ~19 min). */if(bb.changed>0)bb.graded=await gradeBasketballFinals(service.store).catch(e=>`error: ${String(e.message).slice(0,80)}`);if(!['idle','not-due','disabled'].includes(bb.state))console.log('mnemba_live_basketball',JSON.stringify(bb));
    const sweep=await sweepInplay(service).catch(e=>({error:String(e.message).slice(0,160)}));if(sweep.refreshed||sweep.error)console.log('mnemba_inplay_sweep',JSON.stringify(sweep));
    // Learn from newly verified finals within minutes (bounded: 25 matches, 20 s, every 2 min; last 3 days only).
    const prof=await profileTick(service).catch(e=>({state:'error',error:String(e.message).slice(0,160)}));if(!['not-due','backlog'].includes(prof.state)&&(prof.football?.applied||prof.basketball?.applied||prof.error))console.log('mnemba_profiles',JSON.stringify(prof));
