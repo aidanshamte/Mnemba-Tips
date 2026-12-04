@@ -1,6 +1,7 @@
 'use client';
 // NBA centre from recorded BALLDONTLIE data and the basketball model (bball-elo-1). No demonstration data.
 import {useEffect, useState} from 'react';
+import SportBanner from './sport-banner';
 import SiteNav from './site-nav';
 import LocalTime from './local-time';
 import {StatePanel} from './mt-ui';
@@ -38,7 +39,7 @@ export default function BasketballCentre() {
   }, []);
   const ev = data?.evaluation;
   return <div className="intel"><SiteNav active="basketball"/><main className="intel-main">
-    <section className="intel-heading"><div className="intel-eyebrow">BASKETBALL</div><h1>NBA</h1><p>Scores, schedules and model estimates from recorded NBA results. Not official league data.</p></section>
+    <SportBanner sport="basketball" title="NBA." text="Scores, schedules and model estimates from recorded NBA results. Not official league data." action={null}/>
     {error && <div className="intel-notice" role="status">{error}</div>}
     {!data ? <StatePanel kind="loading" title="Loading basketball…"/> : !data.configured && !data.historicalGames ? <StatePanel kind="empty" title="Basketball data is not connected yet">The NBA data source needs its access key before games can be shown. Nothing on this page is invented in the meantime.</StatePanel> : <>
       <p className="mt-summary">{data.lastSync ? <>Schedule checked <LocalTime fixture={{startsAt: data.lastSync}}/></> : 'Not yet synchronised'}{data.liveCheckedAt ? <> · live scores checked <LocalTime fixture={{startsAt: data.liveCheckedAt}}/></> : null} · {data.historicalGames.toLocaleString()} recorded games</p>
