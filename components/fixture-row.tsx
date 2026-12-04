@@ -14,7 +14,8 @@ type Card={duplicateOf?:string;status:'analysed'|'missing'|'unconfirmed'|'awaiti
 type Fixture={card?:Card|null;id:string;status?:string;kickoffPrecision?:string;startsAt:number;homeScore?:number|null;awayScore?:number|null;home?:Side;away?:Side;competition?:{id?:string;name:string};competitionCanonical?:string;competitionName?:string;liveLabel?:string;analysisState?:AnalysisState};
 
 const STATUS_LABEL:Record<string,string>={missing:'Not enough data',unconfirmed:'Time unconfirmed',awaiting:'Awaiting analysis',none:'No pre-match forecast',duplicate:'Possible duplicate listing'};
-/** One compact analysis line: the strongest supported option and its chance, up to two reasons and one limitation. */
+/** One compact analysis line: the strongest supported option, its chance and status badge, plus a short limitation.
+ *  Reasons (Elo difference, recent scoring) and the qualification/retrospective text stay on the match page only. */
 export function CardLine({c,started}:{c?:Card|null;started:boolean}){
  if(!c)return null;
  if(c.status==='analysed'&&c.pick){const pct=Math.round(c.pick.probability*100),pref=c.pick.strength==='preference';
@@ -22,8 +23,7 @@ export function CardLine({c,started}:{c?:Card|null;started:boolean}){
    <span className="mt-card-pick"><span className="mt-card-kicker">{started?'Pre-match · ':''}{pref?'Model preference':'Most likely'}</span><strong className="mt-card-label">{c.pick.label}</strong><span className="mt-card-pct">{pct}%</span>
     {c.result&&<span className={`mt-card-result mt-card-${c.result}`}>{c.result==='won'?'Correct':c.result==='lost'?'Missed':'Void'}</span>}
     <span className={`mt-card-badge${c.qualified?' is-qualified':''}`}>{c.qualified?'Qualifying pick':pref?'Not yet validated':'Lean only'}{c.early?' · early':''}</span></span>
-   {!!c.reasons?.length&&<span className="mt-card-reasons">{c.reasons.join(' · ')}</span>}
-   <span className="mt-card-limit">{pref&&!c.qualified&&c.validation?c.validation:c.limitation}</span>
+   {!(pref&&!c.qualified)&&c.limitation&&<span className="mt-card-limit">{c.limitation}</span>}
   </span>;}
  return <span className={`mt-fixture-card mt-card-${c.status}`} data-card={c.status}><span className="mt-card-kicker">{STATUS_LABEL[c.status]??'Status'}</span><span className="mt-card-limit">{c.reason}</span></span>;
 }
