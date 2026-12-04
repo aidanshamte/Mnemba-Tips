@@ -15,6 +15,13 @@ detail; left half remains dark navy with subtle atmosphere, suitable for white
 headline overlay. Premium realistic 3D sports editorial artwork. No text,
 no logos, no specific real club, no real stadium, no watermark.
 
+`basketball-arena.png`, `basketball-arena-768.webp`, `basketball-arena-1536.webp`:
+original vector artwork drawn for Mnemba Tips on 2026-12-04 by
+`scripts/brand/build-basketball-art.mjs` (source SVG beside it). A generic lit arena,
+hardwood court, hoop and basketball in Mnemba navy, green and gold, composed like the
+football artwork (dark left half for interface text, ball in the right foreground).
+No third-party imagery, no text, no logos, no real team, venue or player.
+
 Team badges, when supplied, remain provider-hosted. Missing or failed badges
 show neutral initials, not invented club crests. Source links are retained on
 match pages.

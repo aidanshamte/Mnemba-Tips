@@ -12,6 +12,7 @@ import {useTimeZone} from './local-time';
 import {useMatchday,MatchdaySelector} from './use-matchday';
 import {routeToken} from '@/lib/football/consumer.mjs';
 import {ArrowUpRight,Search,ChevronRight} from 'lucide-react';
+import SportBanner from './sport-banner';
 import DailyPicks,{type DailyPick} from './daily-picks';
 import BasketballDay,{useBasketballDay} from './basketball-day';
 const SPORTS:[string,string][]=[['','All sports'],['football','Football'],['basketball','Basketball']];
@@ -38,6 +39,7 @@ export default function IntelligenceWorkspace(){
  {tab!=='Predictions'&&<section className="intel-heading"><div className="intel-eyebrow">{dayTab?(sport==="basketball"?"BASKETBALL":sport==="football"?"FOOTBALL":"FOOTBALL · BASKETBALL"):"FOOTBALL"}</div><h1>{PAGE[tab]?.[0]??'Football'}</h1><p>{PAGE[tab]?.[1]}</p></section>}{['Predictions','Fixtures'].includes(tab)&&<><MatchdaySelector filters={filters} change={change}/><div className="mt-sport-filter" role="group" aria-label="Sport">{SPORTS.map(([k,label])=><button key={k||'all'} type="button" aria-pressed={sport===k} onClick={()=>change({sport:k})}>{label}</button>)}</div><MatchCounts current={current} showFootball={showFootball} showBasketball={showBasketball} bb={bbCounts}/><ActiveFilters filters={filters} change={change} catalog={catalog}/></>}
  {error&&tab!=='Predictions'&&<div className="intel-notice" role="status">{error}</div>}
  {tab==='Predictions'&&showFootball&&insights.length>0&&<DailyPicks picks={insights as DailyPick[]} experimental={[]}/>}
+ {tab==='Predictions'&&<SportBanner sport={sport==='basketball'?'basketball':'football'}/>}
  {tab==='Live'&&<LiveScores/>}
  {tab==='Teams & Players'&&<GlobalSearch/>}
  {['Predictions','Fixtures'].includes(tab)&&<section className="mt-matches" aria-labelledby="matches-title"><div className="intel-section-title"><h2 id="matches-title">Matches &amp; analysis</h2>{tab==='Predictions'?<a href="/football/shortlists">Published picks <ChevronRight size={16}/></a>:null}</div><div className="intel-filters"><label><Search size={17}/><input aria-label="Search fixtures" placeholder="Search teams or competitions" value={q} onChange={e=>setQ(e.target.value)}/></label><CompetitionPicker competitions={catalog.competitions??[]} value={competition} onChange={setCompetition}/><select aria-label="Match status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">All matches</option><option value="live">Live now</option><option value="NS">Not started</option><option value="FT">Finished</option><option value="PST">Postponed</option></select></div>
