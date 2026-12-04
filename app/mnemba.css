@@ -711,5 +711,5 @@
 .broadcast-hero .mt-card-won{color:#7be0b3}.broadcast-hero .mt-card-lost{color:#ff9f8f}
 .match-showcase:focus-visible{outline:3px solid #7be0b3;outline-offset:3px}
 @media(max-width:760px){.art-basketball{object-position:70% center}.art-football{object-position:88% center}
- .intel .broadcast-hero .showcase-teams{font-size:30px}.broadcast-hero .showcase-teams .team-badge{width:28px;height:28px;min-width:28px}.broadcast-hero .broadcast-insight{font-size:13px}}
+ .match-showcase{padding-bottom:52px}.intel .broadcast-hero .showcase-teams{font-size:30px}.broadcast-hero .showcase-teams .team-badge{width:28px;height:28px;min-width:28px}.broadcast-hero .broadcast-insight{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.broadcast-image{transition:none}}
