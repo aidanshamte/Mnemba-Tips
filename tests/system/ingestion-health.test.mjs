@@ -68,5 +68,5 @@ test('health detects relative inventory collapse, empty successes, and scheduler
  assert.equal(ingestionHealth(reports,inventory).state,'healthy');
  assert.equal(ingestionHealth(reports,inventory,[{current:100},{current:120},{current:110}]).state,'degraded');
  assert.equal(ingestionHealth([{provider:'openfootball',attempted:true,state:'success'}],inventory).state,'degraded');
- const {db,store,sqlite}=database();try{await store.init();const result=await runScheduled({cron:'0 * * * *',scheduledTime:Date.now()},{DB:db},{service:{initialize:async()=>{},sync:async job=>({outcome:job==='fixtures'?'degraded':'success'})}});assert.equal(result.state,'partial');assert.equal(result.results[0].state,'degraded');}finally{sqlite.close();}
+ const {db,store,sqlite}=database();try{await store.init();const result=await runScheduled({cron:'0 * * * *',scheduledTime:Date.now()},{DB:db},{service:{initialize:async()=>{},sync:async job=>({outcome:job==='fixtures'?'degraded':'success'})}});assert.equal(result.state,'partial');assert.equal(result.results.find(r=>r.job==='fixtures').state,'degraded');}finally{sqlite.close();}
 });

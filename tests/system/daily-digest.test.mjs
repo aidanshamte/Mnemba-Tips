@@ -8,11 +8,12 @@ import {normalizeFixture} from '../../lib/football/providers.mjs';
 import {digestSchedule, buildDigest, renderDigest, digestCsv} from '../../lib/football/daily-digest.mjs';
 import {dailyReportStage, signReportLink, verifyReportLink} from '../../lib/football/report-delivery.mjs';
 
-test('schedule: 08:00 America/New_York for the previous New York day, across daylight-saving changes', () => {
-  const s1 = digestSchedule(Date.parse('2026-03-08T12:30:00Z'));
+test('schedule: an explicit local hour is honoured for the previous New York day, across daylight-saving changes', () => {
+  // The report itself is due from 00:00 (tests/system/midnight-report.test.mjs); the watchdog checks at 02:00.
+  const s1 = digestSchedule(Date.parse('2026-03-08T12:30:00Z'), 'America/New_York', 8);
   assert.deepEqual([s1.due, s1.reportDate], [true, '2026-03-07'], 'EDT starts: 08:30 local');
-  assert.equal(digestSchedule(Date.parse('2026-11-01T12:30:00Z')).due, false, 'EST: 07:30 local, not yet');
-  assert.equal(digestSchedule(Date.parse('2026-11-01T13:00:00Z')).due, true);
+  assert.equal(digestSchedule(Date.parse('2026-11-01T12:30:00Z'), 'America/New_York', 8).due, false, 'EST: 07:30 local, not yet');
+  assert.equal(digestSchedule(Date.parse('2026-11-01T13:00:00Z'), 'America/New_York', 8).due, true);
   assert.equal(digestSchedule(Date.parse('2026-12-01T04:30:00Z')).reportDate, '2026-11-29', '23:30 local on Nov 30: previous day is Nov 29');
 });
 
