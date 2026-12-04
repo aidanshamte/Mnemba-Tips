@@ -35,7 +35,8 @@ export default function MatchShowcase({slides, updatedAt, label = 'Featured matc
   const touch = useRef<number | null>(null);
   const found = currentKey ? slides.findIndex(s => s.key === currentKey) : -1, index = found >= 0 ? found : 0, s = slides[index];
   const sports = [...new Set(slides.map(x => x.sport))] as Sport[];
-  useEffect(() => { setPaused(readPaused()); const m = matchMedia('(prefers-reduced-motion: reduce)'), u = () => setReduced(m.matches); u(); m.addEventListener('change', u); return () => m.removeEventListener('change', u); }, []);
+  // Restored after hydration (server render has no session storage), deferred like useMatchday's URL read.
+  useEffect(() => { const m = matchMedia('(prefers-reduced-motion: reduce)'), u = () => setReduced(m.matches); void Promise.resolve().then(() => { setPaused(readPaused()); u(); }); m.addEventListener('change', u); return () => m.removeEventListener('change', u); }, []);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
   useEffect(() => {
     if (paused || reduced || focused || slides.length < 2) return;
