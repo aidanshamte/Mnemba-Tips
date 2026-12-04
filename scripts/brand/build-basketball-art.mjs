@@ -39,7 +39,7 @@ for (let x = -2600; x <= 4800; x += 64) {
   planks += `<line x1="${f(xs)}" y1="${HORIZON}" x2="${x}" y2="${H}" stroke="#3b200c" stroke-width="1.4" opacity=".22"/>`;
 }
 // Net: strings from the rim to a narrower ring, with crossing diamonds.
-const rim = {x: 1120, y: 402, rx: 50, ry: 12}, low = {y: 478, rx: 30};
+const rim = {x: 1120, y: 458, rx: 50, ry: 12}, low = {y: 534, rx: 30};
 let net = '';
 const N = 12, top = [], bot = [];
 for (let i = 0; i < N; i++) { const a = Math.PI * (i / (N - 1)); top.push([rim.x - Math.cos(a) * rim.rx, rim.y + Math.sin(a) * rim.ry]); bot.push([rim.x - Math.cos(a) * low.rx, low.y + Math.sin(a) * 6]); }
@@ -47,7 +47,7 @@ for (let i = 0; i < N - 1; i++) {
   net += `<line x1="${f(top[i][0])}" y1="${f(top[i][1])}" x2="${f(bot[i + 1][0])}" y2="${f(bot[i + 1][1])}"/><line x1="${f(top[i + 1][0])}" y1="${f(top[i + 1][1])}" x2="${f(bot[i][0])}" y2="${f(bot[i][1])}"/>`;
 }
 
-const B = {x: 1150, y: 762, r: 166};
+const B = {x: 1150, y: 748, r: 158};
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
 <defs>
  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#040c18"/><stop offset=".45" stop-color="#0a1d35"/><stop offset=".6" stop-color="#0c223d"/></linearGradient>
@@ -91,14 +91,14 @@ ${beams}${lights}
  <rect x="0" y="${HORIZON}" width="${W}" height="${H - HORIZON}" filter="url(#grain)" opacity=".18"/>
 </g>
 <!-- Hoop: stanchion, arm, backboard, rim and net -->
-<path d="M1300 612 L1300 250 L1150 250" fill="none" stroke="#0b1f36" stroke-width="22"/>
-<path d="M1300 612 L1300 250" stroke="#21476b" stroke-width="6" opacity=".6"/>
+<path d="M1300 612 L1300 306 L1150 306" fill="none" stroke="#0b1f36" stroke-width="22"/>
+<path d="M1300 612 L1300 306" stroke="#21476b" stroke-width="6" opacity=".6"/>
 <rect x="1250" y="520" width="112" height="96" rx="8" fill="#0d2846"/>
 <rect x="1250" y="560" width="112" height="9" fill="#1fbf7d"/>
 <rect x="1250" y="572" width="112" height="4" fill="#e9bd5a"/>
-<rect x="1008" y="244" width="224" height="148" rx="4" fill="url(#board)" stroke="#eef5ff" stroke-width="5"/>
-<rect x="1078" y="318" width="84" height="64" fill="none" stroke="#eef5ff" stroke-width="5"/>
-<path d="M1110 392 L1110 404 M1130 392 L1130 404" stroke="#c9d6e2" stroke-width="5"/>
+<rect x="1008" y="300" width="224" height="148" rx="4" fill="url(#board)" stroke="#eef5ff" stroke-width="5"/>
+<rect x="1078" y="374" width="84" height="64" fill="none" stroke="#eef5ff" stroke-width="5"/>
+<path d="M1110 448 L1110 460 M1130 448 L1130 460" stroke="#c9d6e2" stroke-width="5"/>
 <g stroke="#f4f7fb" stroke-width="2.2" opacity=".9" fill="none">${net}<ellipse cx="${rim.x}" cy="${low.y + 3}" rx="${low.rx}" ry="6"/></g>
 <ellipse cx="${rim.x}" cy="${rim.y}" rx="${rim.rx}" ry="${rim.ry}" fill="none" stroke="#f06a1c" stroke-width="7"/>
 <!-- Ball in the foreground -->

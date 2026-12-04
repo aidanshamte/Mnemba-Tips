@@ -694,5 +694,6 @@
   .mt-fixture-card{grid-area:card}
 }
 /* Sport banner: same frame as the approved football hero; basketball art framed on the hoop and ball. */
-.sport-banner-basketball .broadcast-image{object-position:72% 70%}
-@media(max-width:760px){.sport-banner-basketball .broadcast-image{object-position:75% center}}
+.sport-banner-basketball .broadcast-image{object-position:72% 74%}
+.sport-banner{margin-bottom:var(--mt-space-lg)}.sport-banner+.mt-matches>.intel-section-title{margin-top:0}
+@media(max-width:760px){.sport-banner-basketball .broadcast-image{object-position:75% center}.sport-banner-football .broadcast-image{object-position:88% center}}
