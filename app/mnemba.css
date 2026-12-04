@@ -693,7 +693,23 @@
   .mt-fixture-row{grid-template-areas:"when when" "home score" "away score" "card card"}
   .mt-fixture-card{grid-area:card}
 }
-/* Sport banner: same frame as the approved football hero; basketball art framed on the hoop and ball. */
-.sport-banner-basketball .broadcast-image{object-position:72% 74%}
-.sport-banner{margin-bottom:var(--mt-space-lg)}.sport-banner+.mt-matches>.intel-section-title{margin-top:0}
-@media(max-width:760px){.sport-banner-basketball .broadcast-image{object-position:75% center}.sport-banner-football .broadcast-image{object-position:88% center}}
+/* Matchday banner: approved football frame; per-sport art; match carousel (same typography as the former hero). */
+.broadcast-image{transition:opacity .35s ease}.broadcast-image.is-hidden{opacity:0}
+.art-basketball{object-position:82% center}
+.sport-banner,.match-showcase{margin-bottom:var(--mt-space-lg)}
+:is(.sport-banner,.match-showcase)+.mt-matches>.intel-section-title{margin-top:0}
+.intel .broadcast-hero .showcase-teams{font-family:var(--mt-font-display);font-size:clamp(30px,3.4vw,52px);line-height:1.12;margin:20px 0 14px;font-weight:750;letter-spacing:-.005em;max-width:620px;overflow-wrap:anywhere;color:#fff}
+.broadcast-hero .showcase-teams em{display:block;color:#7be0b3;font-style:normal}
+.broadcast-hero .showcase-teams .team-badge,.broadcast-hero .showcase-teams .mt-bb-badge{vertical-align:middle;margin-right:12px}
+.broadcast-hero .showcase-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 6px}
+.broadcast-hero .showcase-score{font:700 22px/1 var(--mt-font-ui);font-variant-numeric:tabular-nums;color:#fff}
+.broadcast-hero .showcase-delayed{color:#edcb83}
+.broadcast-hero .broadcast-insight{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:15px;max-width:620px!important}
+.broadcast-hero .showcase-kicker{font:600 11px/16px var(--mt-font-ui);letter-spacing:.04em;text-transform:uppercase;color:#edcb83}
+.broadcast-hero .mt-card-badge{color:#d5e1f0;border-color:#d5e1f066}
+.broadcast-hero .mt-card-badge.is-qualified{color:#7be0b3;border-color:#7be0b3;background:transparent}
+.broadcast-hero .mt-card-won{color:#7be0b3}.broadcast-hero .mt-card-lost{color:#ff9f8f}
+.match-showcase:focus-visible{outline:3px solid #7be0b3;outline-offset:3px}
+@media(max-width:760px){.art-basketball{object-position:70% center}.art-football{object-position:88% center}
+ .intel .broadcast-hero .showcase-teams{font-size:30px}.broadcast-hero .showcase-teams .team-badge{width:28px;height:28px;min-width:28px}.broadcast-hero .broadcast-insight{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.broadcast-image{transition:none}}

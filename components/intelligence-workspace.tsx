@@ -1,6 +1,6 @@
 'use client';
 import LiveScores from './live-scores';
-import {useEffect,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import NewsCard from './news-card';
 import SiteNav,{TAB_KEY} from './site-nav';
 import {FixtureGroups} from './fixture-row';
@@ -13,6 +13,9 @@ import {useMatchday,MatchdaySelector} from './use-matchday';
 import {routeToken} from '@/lib/football/consumer.mjs';
 import {ArrowUpRight,Search,ChevronRight} from 'lucide-react';
 import SportBanner from './sport-banner';
+import MatchShowcase,{type Slide} from './match-showcase';
+import {footballSlides,basketballSlides,orderSlides} from '@/lib/showcase-slides.mjs';
+import {useFavouriteLeagues} from './use-favourite-leagues';
 import DailyPicks,{type DailyPick} from './daily-picks';
 import BasketballDay,{useBasketballDay} from './basketball-day';
 const SPORTS:[string,string][]=[['','All sports'],['football','Football'],['basketball','Basketball']];
@@ -33,13 +36,16 @@ export default function IntelligenceWorkspace(){
  const current=matchday?.query===query?matchday:null,fixtures=current?.fixtures??[],insights=current?.picks??[];
  // Sport order: the sport with live or upcoming games first (finished overnight NBA games no longer push football down).
  const active=(xs:RecordData[],fin:(x:RecordData)=>boolean)=>xs.some(x=>!fin(x)),footballActive=active(fixtures,(f)=>['FT','FINISHED','AET','PEN','AWD','WO','CANC','PST'].includes(f.status)),basketballActive=active(bb.data?.games??[],(g)=>g.phase==='finished');
+ const {favourites}=useFavouriteLeagues(),bbGames=bb.data?.games;
+ const slides=useMemo(()=>orderSlides([...(showFootball?footballSlides(fixtures,favourites):[]),...(showBasketball?basketballSlides(bbGames??[]):[])]) as Slide[],[fixtures,bbGames,showFootball,showBasketball,favourites]);
+ const showcaseLoading=(showFootball&&!current&&!matchError)||(showBasketball&&!bb.data&&!bb.error);
  const basketballFirst=showBasketball&&(!showFootball||(basketballActive&&!footballActive));
  return <div className="intel"><SiteNav active={TAB_KEY[tab]??'home'} onTab={t=>change({tab:t})}/>
  <main className="intel-main"><div className="mt-utility"><a className="mt-search-entry" href="/football/search"><Search aria-hidden="true" size={18}/><span>Search teams, leagues, news</span></a><a className="mt-btn" href="/football/shortlists">Saved picks</a><a className="mt-btn mt-btn-quiet" href="/football/predictions">Prediction history</a></div>
  {tab!=='Predictions'&&<section className="intel-heading"><div className="intel-eyebrow">{dayTab?(sport==="basketball"?"BASKETBALL":sport==="football"?"FOOTBALL":"FOOTBALL · BASKETBALL"):"FOOTBALL"}</div><h1>{PAGE[tab]?.[0]??'Football'}</h1><p>{PAGE[tab]?.[1]}</p></section>}{['Predictions','Fixtures'].includes(tab)&&<><MatchdaySelector filters={filters} change={change}/><div className="mt-sport-filter" role="group" aria-label="Sport">{SPORTS.map(([k,label])=><button key={k||'all'} type="button" aria-pressed={sport===k} onClick={()=>change({sport:k})}>{label}</button>)}</div><MatchCounts current={current} showFootball={showFootball} showBasketball={showBasketball} bb={bbCounts}/><ActiveFilters filters={filters} change={change} catalog={catalog}/></>}
  {error&&tab!=='Predictions'&&<div className="intel-notice" role="status">{error}</div>}
  {tab==='Predictions'&&showFootball&&insights.length>0&&<DailyPicks picks={insights as DailyPick[]} experimental={[]}/>}
- {tab==='Predictions'&&<SportBanner sport={sport==='basketball'?'basketball':'football'}/>}
+ {tab==='Predictions'&&(slides.length?<><h1 className="mt-visually-hidden">Mnemba Tips matchday</h1><MatchShowcase slides={slides} updatedAt={current?.updatedAt??null}/></>:<SportBanner sport={sport==='basketball'?'basketball':'football'} text={showcaseLoading?'Loading matches…':'No matches for this date and these filters. Choose another date or clear a filter.'}/>)}
  {tab==='Live'&&<LiveScores/>}
  {tab==='Teams & Players'&&<GlobalSearch/>}
  {['Predictions','Fixtures'].includes(tab)&&<section className="mt-matches" aria-labelledby="matches-title"><div className="intel-section-title"><h2 id="matches-title">Matches &amp; analysis</h2>{tab==='Predictions'?<a href="/football/shortlists">Published picks <ChevronRight size={16}/></a>:null}</div><div className="intel-filters"><label><Search size={17}/><input aria-label="Search fixtures" placeholder="Search teams or competitions" value={q} onChange={e=>setQ(e.target.value)}/></label><CompetitionPicker competitions={catalog.competitions??[]} value={competition} onChange={setCompetition}/><select aria-label="Match status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">All matches</option><option value="live">Live now</option><option value="NS">Not started</option><option value="FT">Finished</option><option value="PST">Postponed</option></select></div>
