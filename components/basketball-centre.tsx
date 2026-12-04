@@ -1,7 +1,11 @@
 'use client';
 // NBA centre from recorded BALLDONTLIE data and the basketball model (bball-elo-1). No demonstration data.
-import {useEffect, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import SportBanner from './sport-banner';
+import MatchShowcase,{type Slide} from './match-showcase';
+import {useBasketballDay} from './basketball-day';
+import {basketballSlides,orderSlides} from '@/lib/showcase-slides.mjs';
+import {useTimeZone} from './local-time';
 import SiteNav from './site-nav';
 import LocalTime from './local-time';
 import {StatePanel} from './mt-ui';
@@ -37,9 +41,12 @@ export default function BasketballCentre() {
     document.addEventListener('visibilitychange', onVisible);
     void load(); return () => { alive = false; clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
+  // Today's games in the visitor's timezone, from the same stored basketball-day view as the homepage (no provider calls).
+  const {zone} = useTimeZone(), day = useBasketballDay(new URLSearchParams({day: 'today', timezone: zone ?? 'UTC'}).toString(), Boolean(zone)), dayGames = day.data?.games;
+  const showcase = useMemo(() => orderSlides(basketballSlides(dayGames ?? [])) as Slide[], [dayGames]);
   const ev = data?.evaluation;
   return <div className="intel"><SiteNav active="basketball"/><main className="intel-main">
-    <SportBanner sport="basketball" title="NBA." text="Scores, schedules and model estimates from recorded NBA results. Not official league data." action={null}/>
+    {showcase.length ? <><h1 className="mt-visually-hidden">NBA</h1><MatchShowcase slides={showcase} label="Today’s NBA games"/><p className="mt-supporting">Scores, schedules and model estimates from recorded NBA results. Not official league data.</p></> : <SportBanner sport="basketball" title="NBA." text="Scores, schedules and model estimates from recorded NBA results. Not official league data." action={null}/>}
     {error && <div className="intel-notice" role="status">{error}</div>}
     {!data ? <StatePanel kind="loading" title="Loading basketball…"/> : !data.configured && !data.historicalGames ? <StatePanel kind="empty" title="Basketball data is not connected yet">The NBA data source needs its access key before games can be shown. Nothing on this page is invented in the meantime.</StatePanel> : <>
       <p className="mt-summary">{data.lastSync ? <>Schedule checked <LocalTime fixture={{startsAt: data.lastSync}}/></> : 'Not yet synchronised'}{data.liveCheckedAt ? <> · live scores checked <LocalTime fixture={{startsAt: data.liveCheckedAt}}/></> : null} · {data.historicalGames.toLocaleString()} recorded games</p>
