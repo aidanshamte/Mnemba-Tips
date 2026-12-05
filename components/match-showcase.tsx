@@ -30,7 +30,7 @@ function Team({s, side}: {s: Slide; side: 'home' | 'away'}) {
   return s.sport === 'football' ? <TeamIdentity id={t.id} name={t.name}/> : <span className="football-identity"><span className="mt-bb-badge" aria-hidden="true">{(t.abbreviation ?? t.name).slice(0, 3)}</span><span>{t.name}</span></span>;
 }
 
-export default function MatchShowcase({slides, updatedAt, label = 'Featured matches'}: {slides: Slide[]; updatedAt?: number | null; label?: string}) {
+export default function MatchShowcase({slides, label = 'Featured matches'}: {slides: Slide[]; label?: string}) {
   const [currentKey, setCurrentKey] = useState<string | null>(null), [paused, setPaused] = useState(false), [reduced, setReduced] = useState(false), [focused, setFocused] = useState(false), [now, setNow] = useState(() => Date.now());
   const touch = useRef<number | null>(null);
   const found = currentKey ? slides.findIndex(s => s.key === currentKey) : -1, index = found >= 0 ? found : 0, s = slides[index];
@@ -48,7 +48,8 @@ export default function MatchShowcase({slides, updatedAt, label = 'Featured matc
   const togglePause = () => setPaused(p => { writePaused(!p); return !p; });
   const kind = matchStatusKind(s.phase === 'live' && s.sport === 'basketball' ? 'LIVE' : s.status, s.kickoffPrecision, s.startsAt);
   const scored = s.phase !== 'upcoming' && s.homeScore != null && s.awayScore != null;
-  const seen = s.sport === 'basketball' ? s.observedAt ?? null : updatedAt ?? null, delayed = s.phase === 'live' && seen != null && now - seen > DELAYED_MS;
+  // Per-match provider observation time (never the page's or the cache's refresh time); unknown is said so.
+  const seen = s.observedAt ?? null, delayed = s.phase === 'live' && seen != null && now - seen > DELAYED_MS;
   const p = s.pick, pref = p?.strength === 'preference';
   return <section className={`broadcast-hero match-showcase showcase-${s.sport}`} aria-roledescription="carousel" aria-label={label} tabIndex={-1}
     onKeyDown={e => { if (e.key === 'ArrowRight') { e.preventDefault(); go(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); } }}
@@ -62,7 +63,7 @@ export default function MatchShowcase({slides, updatedAt, label = 'Featured matc
         <p className="showcase-meta">{kind !== 'scheduled' && <StatusTag kind={kind} label={clockLabel(s)}/>}
           {scored ? <strong className="showcase-score" aria-label={`Score ${s.homeScore} to ${s.awayScore}`}>{s.homeScore} : {s.awayScore}</strong> : null}
           <span><LocalTime fixture={{startsAt: s.startsAt, kickoffPrecision: s.kickoffPrecision}}/></span>
-          {s.phase === 'live' && seen != null && <span className={delayed ? 'showcase-delayed' : undefined}>{delayed ? 'Live data delayed · last update ' : 'Score updated '}<LocalTime fixture={{startsAt: seen}}/></span>}</p>
+          {s.phase === 'live' && (seen != null ? <span className={delayed ? 'showcase-delayed' : undefined}>{delayed ? 'Live data delayed · last source update ' : 'Source update '}<LocalTime fixture={{startsAt: seen}}/></span> : <span className="showcase-delayed">Last source update unknown</span>)}</p>
         <p className="broadcast-insight">{p ? <>
           <span className="showcase-kicker">{s.phase === 'upcoming' ? '' : s.sport === 'basketball' ? 'Pre-tip · ' : 'Pre-match · '}{pref ? 'Model preference' : 'Most likely'}</span>
           <b>{p.label}</b> · Estimated chance {Math.round(p.probability * 100)}%

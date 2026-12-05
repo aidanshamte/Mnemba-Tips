@@ -26,7 +26,7 @@ test('daily report: NBA game by game, experimental picks listed, CSV covers both
     assert.equal(a.final, '120-118 (OT)'); assert.equal(a.estimate.side, 'Home1'); assert.equal(a.winnerOutcome, 'correct'); assert.equal(a.qualifying, false); assert.match(a.limitation, /overconfident/);
     assert.equal(b.estimate, null); assert.match(b.limitation, /No forecast recorded before tip-off/);
     const {text, html} = renderDigest(d);
-    assert.match(text, /NBA GAMES \(2; winner and totals include overtime\)/); assert.match(text, /Home1 v Away2 120-118 \(OT\) \| Estimate only: Home1 64%/);
+    assert.match(text, /NBA GAMES \(2; winner and totals include overtime\)/); assert.match(text, /Home1 v Away2 120-118 \(OT\) \| Most likely: Home1 to win \(incl\. overtime\) \(est\. 64%\) · Correct/);
     assert.match(html, /NBA games · 2/); assert.doesNotMatch(text, /won|lost money|profit/i, 'predictions are not described as money');
     const csv = digestCsv(d); assert.match(csv, /basketball,NBA,Home1,Away2/); assert.match(csv, /qualifying,limitation/);
   } finally { db.sqlite.close(); }
