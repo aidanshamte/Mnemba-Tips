@@ -47,7 +47,7 @@ async function world(now) {
   return {...db, service, at: x => { t = typeof x === 'string' ? Date.parse(x) : x; }};
 }
 async function publish(store, at, picks) {
-  const sel = picks.map(p => ({fixtureId: p.f.id, canonicalId: p.canonicalId ?? p.f.id, kickoff: p.kickoff ?? p.f.startsAt, tracked: true, home: p.f.home.name, away: p.f.away.name, recommendation: {primary: p.o, ruleVersion: 'matchday-preference-2'}, modelVersion: 'poisson-temporal-1', ...(p.experimental ? {experimental: p.experimental} : {})}));
+  const sel = picks.map(p => ({fixtureId: p.f.id, canonicalId: p.canonicalId ?? p.f.id, kickoff: p.kickoff ?? p.f.startsAt, tracked: p.tracked ?? true, home: p.f.home.name, away: p.f.away.name, recommendation: {primary: p.o, ruleVersion: 'matchday-preference-2'}, modelVersion: 'poisson-temporal-1', ...(p.experimental ? {experimental: p.experimental} : {})}));
   await store.run('INSERT INTO recommendation_lists(id,scope_key,published_at,rule_version,payload) VALUES(?,?,?,?,?)', 'list-' + at, 's', at, 'matchday-preference-2', JSON.stringify({selection: sel}));
   return 'list-' + at;
 }
@@ -189,7 +189,7 @@ test('report headline: what was shown and what happened, per sport, reconciled w
     await w.store.run('UPDATE fixture_identities SET canonical_id=(SELECT canonical_id FROM fixture_identities WHERE fixture_id=?) WHERE fixture_id=?', w.full.id, twin.id);
     // A stale publication canonical id (published before the identity link) must not create a second experimental row.
     const pub = Date.parse('2026-12-04T13:00:00Z');
-    await publish(w.store, pub, [{f: w.full, o: over(1.5), experimental: 'Not qualified: test'}, {f: twin, canonicalId: 'fixture:stale', o: over(2.5), experimental: 'Not qualified: test'}]);
+    await publish(w.store, pub, [{f: w.full, o: over(1.5), tracked: false, experimental: 'Not qualified: test'}, {f: twin, canonicalId: 'fixture:stale', o: over(2.5), experimental: 'Not qualified: test'}]);
     w.at('2026-12-04T22:00:00Z'); await w.service.saveFixtures([{...w.full, status: 'FT', homeScore: 2, awayScore: 1}, {...w.none, status: 'FT', homeScore: 0, awayScore: 0}]);
     w.at('2026-12-05T05:00:30Z');
     const d = await buildDigest(w.service, '2026-12-04', {zone: 'America/New_York'}), x = d.shown.football;
@@ -199,7 +199,9 @@ test('report headline: what was shown and what happened, per sport, reconciled w
     assert.equal(x.shown + Object.values(x.withoutEstimate).reduce((a, b) => a + b, 0), x.matches, 'shown + without an estimate = matches');
     assert.equal(['correct', 'incorrect', 'push', 'void', 'pending', 'unresolved', 'excluded'].reduce((n, k) => n + x[k], 0), x.shown, 'outcomes add up to the shown estimates');
     assert.equal(x.decisive, x.correct + x.incorrect); assert.equal(x.hitRate, x.decisive ? x.correct / x.decisive : null);
-    assert.equal(d.experimentalRows.length, 1, 'one experimental row per current canonical match'); assert.equal(d.experimentalMerged.length, 1);
+    assert.equal(d.experimentalRows.length, 1, 'one experimental row per current canonical match');
+    assert.equal(d.experimentalRows[0].matchId, twin.id, 'the tracked record wins over an earlier date-only listing (fixed before kick-off)');
+    assert.equal(d.experimentalMerged[0].fixtureId, w.full.id); assert.equal(d.experimentalMerged.length, 1);
     assert.equal(d.overview.distinctMatches, x.matches, 'overview uses the same population');
     assert.equal(d.operations.coverage.forecastBeforeKickoff, x.withSavedForecast, 'coverage section uses the headline forecast set');
     const {text, html} = renderDigest(d);
