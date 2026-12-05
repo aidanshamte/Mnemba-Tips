@@ -184,7 +184,7 @@ test('planning is deterministic and applying it twice changes nothing (re-import
     assert.ok(applied.canonical >= 2 && applied.aliases >= 4);
     const second = await planIdentities(store);
     assert.deepEqual(second, first, 'deterministic plan');
-    assert.deepEqual(await applyIdentities(store, second), {canonical: 0, aliases: 0, queued: 0}, 'idempotent apply');
+    assert.deepEqual(await applyIdentities(store, second), {canonical: 0, aliases: 0, queued: 0, resolved: 0}, 'idempotent apply');
     const aus = await store.all("SELECT DISTINCT canonical_id FROM entity_aliases WHERE provider_id IN ('openfootball:a1','openfootball:a2','livescore:25896')");
     assert.equal(aus.length, 1);
     assert.equal((await store.one('SELECT COUNT(*) n FROM competitions')).n, rows.length, 'provider records are never deleted');
