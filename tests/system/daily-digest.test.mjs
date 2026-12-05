@@ -52,7 +52,9 @@ test('digest: one prospective primary pick per match, explicit denominators, pus
     assert.equal(o.decisive, 2); assert.equal(o.hitRate, 0.5, 'correct / (correct + incorrect)');
     assert.equal(d.rows.find(r => r.matchId === fx[0].id).selection, 'Over 1.5 goals', 'the first pre-kickoff publication counts, not a later one');
     const mail = renderDigest(d, {link: 'https://example.test/r'});
-    assert.match(mail.text, /Correct: 1   Incorrect: 1   Pending: 1/); assert.match(mail.text, /Hit rate: 50% \(1 of 2 decisive picks\)/); assert.match(mail.html, /1 of 2 decisive/);
+    // Qualifying (primary) picks have their own heading below what the site showed; their tallies are unchanged.
+    assert.match(mail.text, /QUALIFYING PICKS \(validated selection policy\): 5 · correct 1, incorrect 1, pending 1/); assert.match(mail.html, /Qualifying picks · 5/);
+    assert.equal(d.overview.hitRate, 0.5); assert.equal(d.overview.decisive, 2);
     assert.equal(digestCsv(d).trim().split('\n').length, 6);
     assert.match(d.improvement.verdict, /no improvement demonstrated/i);
   } finally { w.sqlite.close(); }

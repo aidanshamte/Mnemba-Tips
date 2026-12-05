@@ -21,7 +21,7 @@ export function CardLine({c,started}:{c?:Card|null;started:boolean}){
  if(c.status==='analysed'&&c.pick){const pct=Math.round(c.pick.probability*100),pref=c.pick.strength==='preference';
   return <span className="mt-fixture-card" data-card="analysed">
    <span className="mt-card-pick"><span className="mt-card-kicker">{started?'Pre-match · ':''}{pref?'Model preference':'Most likely'}</span><strong className="mt-card-label">{c.pick.label}</strong><span className="mt-card-pct">{pct}%</span>
-    {c.result&&<span className={`mt-card-result mt-card-${c.result}`}>{c.result==='won'?'Correct':c.result==='lost'?'Missed':'Void'}</span>}
+    {c.result&&<span className={`mt-card-result mt-card-${c.result}`}>{c.result==='won'?'Correct':c.result==='lost'?'Missed':c.result==='push'?'Push':'Void'}</span>}
     <span className={`mt-card-badge${c.qualified?' is-qualified':''}`}>{c.qualified?'Qualifying pick':pref?'Not yet validated':'Lean only'}{c.early?' · early':''}</span></span>
    {!(pref&&!c.qualified)&&c.limitation&&<span className="mt-card-limit">{c.limitation}</span>}
   </span>;}
