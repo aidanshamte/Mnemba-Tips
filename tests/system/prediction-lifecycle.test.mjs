@@ -112,11 +112,14 @@ test('the models stage stops before the scheduler deadline, keeps its cursor, st
   try {
     const upcoming = [0, 1, 2].map(i => normalizeFixture('api-football', apiFixture(750 + i, 'NS', `2026-09-1${1 + i}T12:00:00Z`)));
     await w.service.saveFixtures(upcoming);
+    // Inside a scheduled run whose deadline leaves no forecasting window (approaching kickoffs otherwise get at least 45 s).
+    w.service.runDeadline = w.now() + 70000;
     const stopped = await w.lab.update({stopAt: w.now()});
     assert.equal(stopped.stoppedEarly, true);
     assert.equal(stopped.complete, false, 'batch stays resumable');
     assert.equal(stopped.processed, 0);
     assert.equal(typeof stopped.graded, 'number', 'grading still runs after an early stop');
+    delete w.service.runDeadline;
     const resumed = await w.lab.update({stopAt: w.now() + 3600_000});
     assert.equal(resumed.stoppedEarly, false);
     assert.equal(resumed.complete, true);

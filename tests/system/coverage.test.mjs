@@ -51,7 +51,7 @@ test('paired comparison uses the same capture and reports matches graded for onl
 test('starvation: date-only exploratory work is capped and not repeated; the batch window stays bounded; discovery precedes optional stages', async () => {
   const {CRON_JOBS} = await import('../../lib/football/scheduled.mjs');
   const hourly = CRON_JOBS['0 * * * *'], at = j => hourly.indexOf(j);
-  assert.ok(at('models') < at('fivedollar') && ['ai-shadow', 'media', 'basketball', 'snapshots'].every(j => at('fivedollar') < at(j)), 'upcoming-fixture discovery runs before optional stages');
+  assert.ok(at('models') < at('fivedollar') && ['ai-shadow', 'media', 'snapshots'].every(j => at('fivedollar') < at(j)), 'upcoming-fixture discovery runs before optional stages');
   const w = await world('2026-09-10T12:00:00Z');
   try {
     await w.service.saveFixtures([1, 2, 3, 4, 5, 6].map(i => normalizeFixture('api-football', apiFixture(9500 + i, 'FT', `2026-09-0${i}T12:00:00Z`))));

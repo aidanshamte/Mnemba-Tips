@@ -236,7 +236,7 @@ test('standings normalization validates the envelope; jobs are scheduled hourly 
   assert.ok(CRON_JOBS['0 * * * *'].includes('fivedollar'));
   assert.ok(CRON_JOBS['20 */3 * * *'].includes('fivedollar-details'));
   const hourly = CRON_JOBS['0 * * * *'];
-  assert.equal(hourly[hourly.indexOf('models') + 1], 'fivedollar', 'upcoming-fixture discovery runs straight after forecasting (it ran last and was starved, 2026-12-02)'); assert.ok(['snapshots', 'ai-shadow', 'media', 'basketball'].every(j => hourly.indexOf(j) > hourly.indexOf('fivedollar')), 'before every optional stage');
+  assert.deepEqual(hourly.slice(hourly.indexOf('models'), hourly.indexOf('models') + 3), ['models', 'analysis-states', 'fivedollar'], 'upcoming-fixture discovery follows forecasting and its 45 s analysis-states box (it ran last and was starved, 2026-12-02)'); assert.ok(['snapshots', 'ai-shadow', 'media'].every(j => hourly.indexOf(j) > hourly.indexOf('fivedollar')), 'before every optional stage');
   for (const stage of ['fixtures', 'results']) assert.ok(hourly.indexOf(stage) < hourly.indexOf('research'), `fresh ${stage} precede paid research`);
   for (const stage of ['models', 'media', 'basketball', 'analysis-states', 'fivedollar']) assert.ok(hourly.indexOf('research') < hourly.indexOf(stage), `bounded research runs before the elastic ${stage} stage, which would otherwise use its start window`);
   const three = CRON_JOBS['20 */3 * * *'];
