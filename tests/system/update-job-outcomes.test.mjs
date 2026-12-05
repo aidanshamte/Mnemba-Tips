@@ -128,8 +128,8 @@ test('scheduler continues after empty and degraded jobs and reports the run as p
     const calls = [];
     const service = {initialize: async () => {}, sync: async j => { calls.push(j); return {outcome: outcomes[j], complete: true}; }};
     const run = await runScheduled({cron: '0 * * * *', scheduledTime: NOW}, {DB: db}, {now: () => NOW, service});
-    assert.deepEqual(calls, ['daily-report', 'fixtures', 'results', 'team-profiles', 'watchdog', 'research', 'analysis-states', 'models', 'fivedollar', 'snapshots', 'ai-shadow', 'media', 'basketball']);
-    assert.deepEqual(run.results.map(r => r.state), ['success', 'empty', 'degraded', 'success', 'success', 'success', 'success', 'success', 'success', 'success', 'success', 'success', 'success']);
+    assert.deepEqual(calls, ['daily-report', 'fixtures', 'results', 'team-profiles', 'identity-link', 'watchdog', 'research', 'analysis-states', 'models', 'fivedollar', 'snapshots', 'ai-shadow', 'media', 'basketball']);
+    assert.deepEqual(run.results.map(r => r.state), ['success', 'empty', 'degraded', 'success', 'success', 'success', 'success', 'success', 'success', 'success', 'success', 'success', 'success', 'success']);
     assert.equal(run.state, 'partial');
     const all = await runScheduled({cron: '0 * * * *', scheduledTime: NOW + 3600000}, {DB: db}, {now: () => NOW, service: {initialize: async () => {}, sync: async () => ({outcome: 'success', complete: true})}});
     assert.equal(all.state, 'success');
