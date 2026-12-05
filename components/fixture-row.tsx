@@ -11,7 +11,7 @@ import {StatusTag,matchStatusKind} from './mt-ui';
 type Side={id?:string;name?:string};
 type AnalysisState={state:'full'|'provisional'|'waiting';label:string;reason?:string;main?:{outcome:string;probability:number}|null};
 type Card={duplicateOf?:string;status:'analysed'|'missing'|'unconfirmed'|'awaiting'|'none'|'duplicate';kind?:string;pick?:{label:string;probability:number;strength:'preference'|'lean'}|null;qualified?:boolean;validation?:string|null;reasons?:string[];limitation?:string|null;result?:string|null;reason?:string;early?:boolean};
-type Fixture={card?:Card|null;id:string;status?:string;kickoffPrecision?:string;startsAt:number;homeScore?:number|null;awayScore?:number|null;home?:Side;away?:Side;competition?:{id?:string;name:string};competitionCanonical?:string;competitionName?:string;liveLabel?:string;analysisState?:AnalysisState};
+type Fixture={card?:Card|null;elapsed?:number|null;id:string;status?:string;kickoffPrecision?:string;startsAt:number;homeScore?:number|null;awayScore?:number|null;home?:Side;away?:Side;competition?:{id?:string;name:string};competitionCanonical?:string;competitionName?:string;liveLabel?:string;analysisState?:AnalysisState};
 
 const STATUS_LABEL:Record<string,string>={missing:'Not enough data',unconfirmed:'Time unconfirmed',awaiting:'Awaiting analysis',none:'No pre-match forecast',duplicate:'Possible duplicate listing'};
 /** One compact analysis line: the strongest supported option, its chance and status badge, plus a short limitation.
@@ -30,7 +30,7 @@ export function CardLine({c,started}:{c?:Card|null;started:boolean}){
 export function FixtureRow({f}:{f:Fixture}){
  const kind=matchStatusKind(f.status,f.kickoffPrecision,f.startsAt),scored=f.homeScore!=null&&f.awayScore!=null;
  return <a className="mt-fixture-row" href={`/football/match/${encodeURIComponent(f.id)}`} aria-label={`${f.home?.name} v ${f.away?.name}: full match analysis`}>
-  <span className="mt-fixture-when"><LocalTime fixture={{startsAt:f.startsAt,kickoffPrecision:f.kickoffPrecision}}/>{kind!=='scheduled'&&<StatusTag kind={kind} label={f.liveLabel}/>}{!f.card&&kind==='scheduled'&&f.analysisState&&<span className={`mt-analysis-chip mt-analysis-${f.analysisState.state}`} title={f.analysisState.reason}>{f.analysisState.label}{f.analysisState.main?` · ${f.analysisState.main.outcome} ${Math.round(f.analysisState.main.probability*100)}%`:''}</span>}</span>
+  <span className="mt-fixture-when"><LocalTime fixture={{startsAt:f.startsAt,kickoffPrecision:f.kickoffPrecision}}/>{kind!=='scheduled'&&<StatusTag kind={kind} label={f.liveLabel??(kind==='live'&&f.status!=='HT'&&Number.isFinite(f.elapsed)?`${f.elapsed}′`:undefined)}/>}{!f.card&&kind==='scheduled'&&f.analysisState&&<span className={`mt-analysis-chip mt-analysis-${f.analysisState.state}`} title={f.analysisState.reason}>{f.analysisState.label}{f.analysisState.main?` · ${f.analysisState.main.outcome} ${Math.round(f.analysisState.main.probability*100)}%`:''}</span>}</span>
   <span className="mt-fixture-team mt-fixture-home"><span className="mt-team-name mt-clamp-2">{f.home?.name}</span><IdentityBadge id={f.home?.id} name={f.home?.name??'Home team'} variant="small" decorative/></span>
   <span className="mt-fixture-score" aria-label={scored?`Score ${f.homeScore} to ${f.awayScore}`:undefined}>{scored?`${f.homeScore} : ${f.awayScore}`:'vs'}</span>
   <span className="mt-fixture-team mt-fixture-away"><IdentityBadge id={f.away?.id} name={f.away?.name??'Away team'} variant="small" decorative/><span className="mt-team-name mt-clamp-2">{f.away?.name}</span></span>

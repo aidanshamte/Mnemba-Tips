@@ -44,7 +44,7 @@ export default function IntelligenceWorkspace(){
   const onVisible=()=>{if(!document.hidden&&!busy){clearTimeout(timer);void tick();}};document.addEventListener('visibilitychange',onVisible);void tick();
   return()=>{alive=false;ctl.abort();clearTimeout(timer);document.removeEventListener('visibilitychange',onVisible);};},[hasLive,dayTab]);
  const fixtures=useMemo(()=>{const index=new Map<string,RecordData>();for(const k of ['live','delayed','finished'])for(const f of (board?.[k]??[]) as RecordData[])index.set(f.canonicalId??f.id,f);
-  return ((current?.fixtures??[]) as RecordData[]).map(f=>{const l=index.get(f.canonicalId??f.id);return l&&Number(l.observedAt??0)>Number(f.observedAt??0)?{...f,status:l.status,homeScore:l.homeScore,awayScore:l.awayScore,elapsed:l.elapsed,liveLabel:l.liveLabel,observedAt:l.observedAt}:f;});},[current,board]);
+  return ((current?.fixtures??[]) as RecordData[]).map(f=>{const l=index.get(f.canonicalId??f.id);return l&&Number(l.observedAt??0)>=Number(f.observedAt??0)?{...f,status:l.status,homeScore:l.homeScore,awayScore:l.awayScore,elapsed:l.elapsed,liveLabel:l.liveLabel,observedAt:l.observedAt}:f;});},[current,board]);
  // Sport order: the sport with live or upcoming games first (finished overnight NBA games no longer push football down).
  const active=(xs:RecordData[],fin:(x:RecordData)=>boolean)=>xs.some(x=>!fin(x)),footballActive=active(fixtures,(f)=>['FT','FINISHED','AET','PEN','AWD','WO','CANC','PST'].includes(f.status)),basketballActive=active(bb.data?.games??[],(g)=>g.phase==='finished');
  const {favourites}=useFavouriteLeagues(),bbGames=bb.data?.games;
