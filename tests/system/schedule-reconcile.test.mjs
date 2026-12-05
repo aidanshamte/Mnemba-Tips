@@ -122,3 +122,15 @@ test('the TheSportsDB schedule stage is off unless explicitly enabled (free key:
     assert.equal(r.state, 'disabled'); assert.match(r.reason, /approved plan/); assert.equal(called, 0, 'no provider request');
   } finally { w.sqlite.close(); }
 });
+
+test('one stage run: two timed listings are linked first, so the calendar record of the same match is not ambiguous', async () => {
+  const w = await world('2026-12-05T09:00:00Z');
+  try {
+    const cal = await calendar(w, 31, '2026-12-05', 'Brentford FC', 'Manchester City FC');
+    const t1 = await record(w, 'fivedollar', 31, '2026-12-05T20:00:00Z', 'Brentford', 'Man City'), t2 = await record(w, 'thesportsdb', 31, '2026-12-05T20:00:00Z', 'Brentford', 'Manchester City');
+    const r = await w.service.sync('date-reconcile');
+    assert.equal(r.sameSlot.linked, 1, 'timed twins linked first');
+    const canon = async id => (await w.store.one('SELECT canonical_id c FROM fixture_identities WHERE fixture_id=?', id)).c;
+    assert.equal(new Set([await canon(cal.id), await canon(t1.id), await canon(t2.id)]).size, 1, 'one match');
+  } finally { w.sqlite.close(); }
+});
