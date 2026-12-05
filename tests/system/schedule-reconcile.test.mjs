@@ -113,3 +113,12 @@ test('a merge review is closed when the plan now accepts the record; reviews sti
     assert.equal((await q('identity:competition-merge:fivedollar:l2')).status, 'pending');
   } finally { w.sqlite.close(); }
 });
+
+test('the TheSportsDB schedule stage is off unless explicitly enabled (free key: development and testing only)', async () => {
+  const w = await world('2026-12-05T09:00:00Z');
+  try {
+    let called = 0; w.service.sports = {nextLeagueEvent: async () => { called++; return null; }, round: async () => { called++; return []; }};
+    const r = await w.service.sync('schedule-reconcile');
+    assert.equal(r.state, 'disabled'); assert.match(r.reason, /approved plan/); assert.equal(called, 0, 'no provider request');
+  } finally { w.sqlite.close(); }
+});
