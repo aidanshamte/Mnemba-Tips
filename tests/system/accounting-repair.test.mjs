@@ -201,6 +201,7 @@ test('report headline: what was shown and what happened, per sport, reconciled w
     assert.equal(x.decisive, x.correct + x.incorrect); assert.equal(x.hitRate, x.decisive ? x.correct / x.decisive : null);
     assert.equal(d.experimentalRows.length, 1, 'one experimental row per current canonical match'); assert.equal(d.experimentalMerged.length, 1);
     assert.equal(d.overview.distinctMatches, x.matches, 'overview uses the same population');
+    assert.equal(d.operations.coverage.forecastBeforeKickoff, x.withSavedForecast, 'coverage section uses the headline forecast set');
     const {text, html} = renderDigest(d);
     assert.match(text, /WHAT MNEMBA SHOWED, AND WHAT HAPPENED\nFOOTBALL: 2 matches · 1 with a forecast saved before kick-off · 1 estimates shown/);
     assert.match(text, /NBA: 0 games/); assert.match(text, /QUALIFYING PICKS \(validated selection policy\): 0/);
