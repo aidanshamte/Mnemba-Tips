@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gzipSync} from 'node:zlib';
 import {database} from '../football-db.mjs';
-import {TsaClient, TsaStop, collect, crossCheck, enqueue, ensureBudget, leaseTask, normalizeStats, readRaw, reserveRequest, seasonCompleteness, setBudgetState, tsaOpsView, validateStats} from '../../lib/football/thestatsapi.mjs';
+import {teamMatch, TsaClient, TsaStop, collect, crossCheck, enqueue, ensureBudget, leaseTask, normalizeStats, readRaw, reserveRequest, seasonCompleteness, setBudgetState, tsaOpsView, validateStats} from '../../lib/football/thestatsapi.mjs';
 
 const KEY = 'test-key-never-stored-0123456789abcd';
 const T0 = Date.parse('2026-12-06T10:00:00Z');
@@ -176,6 +176,29 @@ test('malformed list rows are quarantined; scores, corners and cards are cross-c
   await w.s.run('UPDATE fixtures SET home_score=3'); const r2 = await crossCheck(w.s, 'sn_1');
   assert.equal(r2.scoreDisagree, 1); assert.equal((await w.s.one("SELECT state FROM tsa_matches WHERE id='mt_0'")).state, 'quarantined');
   const ops = await tsaOpsView(w.s); assert.equal(ops.configured, true); assert.ok(ops.raw.n > 0); assert.ok(!JSON.stringify(ops).includes(KEY));
+});
+
+test('cross-checks never pair different clubs that only share City/United; a mistaken quarantine clears on the next check', async () => {
+  // Production 2026-12-06: "Manchester City v Leeds United" was paired with "Leicester City v Sheffield United".
+  assert.equal(teamMatch('Manchester City', 'Leicester City FC'), false);
+  assert.equal(teamMatch('Manchester United', 'Manchester City'), false);
+  assert.equal(teamMatch('Man City', 'Manchester City'), true);
+  assert.equal(teamMatch('Newcastle', 'Newcastle United'), true);
+  const w = await world();
+  const api = fakeApi({routes: {'/football/matches': {status: 200, body: {data: [match(0, {home_team: {id: 'tm_x', name: 'Manchester City'}, away_team: {id: 'tm_y', name: 'Leeds United'}, score: {home: 3, away: 2}})], meta: {total_pages: 1}}}}});
+  await enqueue(w.s, {kind: 'season', target: 'sn_1', params: {competition_id: 'comp_1', page: 1, stats: true}, priority: 20});
+  await collect(w.s, client(w, api));
+  const day = Date.parse(match(0).utc_date);
+  await insertFixture(w.s, 'openfootball:9', 'openfootball', day, 2, 3, {home: {name: 'Leicester City FC'}, away: {name: 'Sheffield United FC'}});
+  const r = await crossCheck(w.s, 'sn_1');
+  assert.equal(r.scoreCompared, 0); assert.equal(r.unmatched, 1);
+  assert.equal((await w.s.one("SELECT state FROM tsa_matches WHERE id='mt_0'")).state, 'ok');
+  // A quarantine left by an earlier (faulty) check is recomputed away.
+  await w.s.run("UPDATE tsa_matches SET state='quarantined', issues='[\"score differs from openfootball\"]' WHERE id='mt_0'");
+  await w.s.run("INSERT INTO tsa_checks(id,match_id,kind,other_provider,other_id,outcome,detail,checked_at) VALUES('old','mt_0','score','openfootball','openfootball:9','disagree','{}',0)");
+  await crossCheck(w.s, 'sn_1');
+  assert.deepEqual({...await w.s.one("SELECT state, issues FROM tsa_matches WHERE id='mt_0'")}, {state: 'ok', issues: '[]'});
+  assert.equal((await w.s.one('SELECT COUNT(*) n FROM tsa_checks')).n, 0);
 });
 
 async function insertFixture(s, id, provider, startsAt, hs, as, payload) {
