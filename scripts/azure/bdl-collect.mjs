@@ -28,6 +28,7 @@ const started = Date.now(), env = process.env, command = env.MNEMBA_BDL_COMMAND 
     else if (command === 'seed') { out.seeded = []; for (const x of BDL_SEEDS[env.MNEMBA_BDL_SEED ?? 'breadth'] ?? []) out.seeded.push(await enqueue(store, x)); }
     else if (command === 'plan') out.plan = await runPlans(store);
     else if (command === 'reindex') out.reindex = await reindexEntities(store);
+    else if (command === 'normalize') { const {normalizeBdl} = await import('../../lib/basketball/bdl-normalize.mjs'); out.normalize = await normalizeBdl(store); }  // stored evidence only; no provider requests
     else if (command === 'collect') {
       const allowance = await computeAllowance(store, minutes * 60);
       if (allowance < 120) throw new BdlStop('approved compute is used up');
@@ -43,7 +44,7 @@ const started = Date.now(), env = process.env, command = env.MNEMBA_BDL_COMMAND 
     out.view = await bdlCollectView(store);
   } catch (error) { out.error = error instanceof BdlStop ? error.message : `${error.name}: ${error.message}`; process.exitCode = error instanceof BdlStop ? 0 : 1; }
   finally {
-    if (command === 'collect') await recordCompute(store, (Date.now() - started) / 1000 + 30).catch(() => {}); // +30 s for container start-up
+    if (command === 'collect' || command === 'normalize') await recordCompute(store, (Date.now() - started) / 1000 + 30).catch(() => {}); // +30 s for container start-up
     if (owner) await store.unlock('bdl-collect', owner); await pool.end();
   }
   console.log('bdl_collect ' + JSON.stringify(out));
