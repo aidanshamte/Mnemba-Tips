@@ -60,3 +60,50 @@ No market is chosen for having a higher probability. Every line is scored with e
   - calibration error ≤ 0.05;
   - this needs dataset B, because block A has 140 held-out matches.
 - Shots, shots on target, fouls and xG-based goals have no data source after the trial (dataset A only), so they cannot qualify. They are reported as research.
+
+## Recorded result (2026-12-06; historical reconstruction)
+- **Records:** `count-cand-1:preregistration` 03:42 UTC (hash `075faecb35c158e7`), then `count-cand-1:evaluation` 03:47 UTC, scored once.
+- **Decision:** `count-cand-1:decision`, **not promoted**.
+- **Tuned on the tuning block:**
+  - goals: xG signal, `h` 6, `k` 5;
+  - corners: `h` ∞, `k` 10;
+  - shots and shots on target: `h` 12, `k` 10;
+  - fouls: `h` 6, `k` 10.
+
+The tables show paired per-match Brier differences on identical matches, with bootstrap 95% intervals. Negative is better.
+
+**Dataset B** (5DollarFootballAPI, 2026-06-01 onward, all leagues; never used for tuning):
+
+| Family | Half | n | cand − base | cand − special-nb-1 | Calibration (cand / special / base) |
+|---|---|---|---|---|---|
+| Corners | earlier | 6,458 | −0.0029 [−0.0041, −0.0018] | −0.0016 [−0.0025, −0.0007] | 0.068 / 0.069 / 0.065 |
+| Corners | later | 6,466 | −0.0039 [−0.0050, −0.0028] | −0.0016 [−0.0027, −0.0005] | 0.067 / 0.065 / 0.063 |
+| Goals (count signal; B has no xG) | earlier | 6,469 | −0.0033 [−0.0042, −0.0025] | −0.0006 [−0.0013, 0.0000] | 0.044 / 0.044 / 0.044 |
+| Goals (count signal) | later | 6,471 | −0.0040 [−0.0049, −0.0032] | −0.0011 [−0.0017, −0.0004] | 0.022 / 0.031 / 0.044 |
+
+**Dataset A held-out block** (Premier League 25/26, last 140 matches):
+
+| Family | cand − base | cand − special-nb-1 | Calibration (cand) |
+|---|---|---|---|
+| Goals (xG signal) | −0.0036 [−0.0074, 0.0004] | −0.0011 [−0.0052, 0.0028] | 0.093 |
+| Corners | −0.0044 [−0.0125, 0.0039] | −0.0061 [−0.0124, 0.0004] | 0.090 |
+| Shots | −0.0108 [−0.0220, 0.0001] | −0.0096 [−0.0164, −0.0029] | 0.105 |
+| Shots on target | −0.0034 [−0.0105, 0.0041] | +0.0001 [−0.0047, 0.0053] | 0.071 |
+| Fouls | +0.0026 [−0.0063, 0.0119] | −0.0032 [−0.0114, 0.0050] | 0.196 |
+
+**Why not promoted:**
+- **Corners:** better than both baselines in both halves of B, but calibration error is 0.067, above the 0.05 limit. The baselines fail it too.
+- **Goals:**
+  - Dataset B tested the goal-count variant, because B has no xG.
+  - Goals were not compared with the incumbent production goals model.
+  - Premier League held-out calibration error is 0.093.
+- **Shots, shots on target and fouls:** one season only, with no data source after the trial. Fouls were worse than base on held-out matches, so the tuning gain did not hold.
+- **Cards:** blocked; the definition is unresolved.
+
+One Premier League season does not validate other competitions.
+
+## Prospective shadow (`count-shadow`, from 2026-12-06)
+- **What is captured:** every 5DollarFootballAPI fixture 15 minutes to 6 hours before kickoff, with base, special-nb-1 and the locked candidate, for corners and goals.
+- **Inputs:** only results already final at capture time.
+- **Storage:** `count_shadow_predictions`. Rows are insert-once, never displayed, and never used for Top picks.
+- **Grading:** the private view `view=count-shadow` grades settled rows on identical fixtures. These are genuine pre-kickoff records, unlike the reconstructions above.
