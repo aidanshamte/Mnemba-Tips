@@ -49,6 +49,7 @@ test('the stage is research-only, best effort, time-boxed and outside the hourly
   assert.ok(!CRON_JOBS['0 * * * *'].includes('count-shadow'));
   const three = CRON_JOBS['20 */3 * * *'];
   assert.ok(three.includes('count-shadow') && three.indexOf('count-shadow') < three.indexOf('fivedollar'));
+  assert.ok(three.indexOf('count-shadow') <= 3, 'runs among the first stages, so slower stages cannot crowd it out');
   assert.ok(BEST_EFFORT.has('count-shadow'));
   const w = await world();
   assert.equal((await countShadowStage({store: w.s, runDeadline: T0 + 30000})).state, 'deferred');
