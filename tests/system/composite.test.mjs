@@ -101,3 +101,29 @@ test('promotion is recorded; the guard collects, then returns the public model t
     assert.equal((await compositeGuard(store)).state, 'not-primary', 'the guard acts once');
   } finally { sqlite.close(); }
 });
+
+test('after promotion, an upcoming match captured earlier gets a composite on the next scheduled run (not only the daily batch)', async () => {
+  const {GOAL_CAL_CACHE} = await import('../../lib/football/goal-calibration.mjs');
+  const {ModelLab} = await import('../../lib/football/model-lab.mjs');
+  const {store, sqlite} = database(); let now = Date.parse('2026-09-20T06:00:00Z'); store.now = () => now;
+  try {
+    await store.init(); const service = new IntelligenceService(store); await service.initialize();
+    await service.saveFixtures(Array.from({length: 40}, (_, i) => normalizeFixture('api-football', apiFixture(7000 + i, 'FT', `2026-09-${String(1 + (i % 18)).padStart(2, '0')}T12:00:00Z`))));
+    await store.putCache(GOAL_CAL_CACHE, {a: 0.4, g: 0.55, c: 0.2, n: 900, paramsId: 'goal-cal-1:test', trainTo: now - 864e5, fittedAt: now}, 864e5 * 30);
+    await store.upsert('model_runtime', {id: 'primary', model_version: GOAL_CAL.model, parameter_id: 'goal-cal-1:test', updated_at: now});
+    const f = normalizeFixture('api-football', apiFixture(7100, 'NS', '2026-09-20T20:00:00Z')); await service.saveFixtures([f]);
+    const lab = new ModelLab(service);
+    await lab.update();   // morning batch: captured without stat-features-1 parameters (no composite possible yet)
+    const versions = async () => (await store.all('SELECT model_version FROM analysis_forecasts WHERE fixture_id=?', f.id)).map(r => r.model_version);
+    assert.ok((await versions()).includes(GOAL_CAL.model) && !(await versions()).includes(COMPOSITE.model), (await versions()).join());
+    now += 3 * 3600e3;
+    await store.run('INSERT INTO model_parameter_versions(id,model_version,trained_at,payload) VALUES(?,?,?,?)', 'stat-features-1:frozen', 'stat-features-1', now,
+      JSON.stringify({K: 30, H: 60, temperature: 1, weights: [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0.2], [0, 0, 0, 0, 0, 0, 0, 0, 0, -0.5], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]}));
+    await promoteComposite(store, {note: 'test'});
+    // Production: the 8-day forward batch is still running and its cursor has passed this match (it returns tomorrow).
+    await store.run("UPDATE analysis_batches SET state='complete'");
+    await store.upsert('analysis_batches', {id: 'b-running', window_start: Date.parse('2026-09-20T00:00:00Z'), window_end: now + 8 * 864e5, cursor_time: f.startsAt, cursor_id: f.id, state: 'running', updated_at: now});
+    now += 3600e3; await lab.update();
+    assert.ok((await versions()).includes(COMPOSITE.model), 'public-model refresh produced the composite: ' + (await versions()).join());
+  } finally { sqlite.close(); }
+});
