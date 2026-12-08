@@ -32,3 +32,8 @@ Newest first. Facts only, with the evidence that supports each line. Model resul
   - Basketball forecasting began on 2026-11-27: the first `bball-elo-1` and `bball-elo-2` records are from that day.
   - Every finished NBA game since then (66 of 66) has a `bball-elo-2` forecast recorded before tip-off.
   - The 137 earlier games in the 30-day window predate the feature. Basketball evaluation windows therefore start on 2026-11-28, and say so.
+- **2026-12-08, composite public model `sf1-pt2-1`** (owner-approved):
+  - Home/draw/away, double chance and draw no bet now come from `stat-features-1`. Goal markets stay on `poisson-temporal-2`.
+  - An automatic guard returns the public model to `poisson-temporal-2` if the composite is significantly worse over at least 150 matches.
+  - Published picks, cards and match pages now key qualification records by model version consistently.
+  - See `docs/models/composite-sf1-pt2-1.md`.
