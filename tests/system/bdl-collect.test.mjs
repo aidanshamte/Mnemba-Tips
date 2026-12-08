@@ -6,13 +6,13 @@ import assert from 'node:assert/strict';
 import {database} from '../football-db.mjs';
 import {registerSources} from '../../lib/football/source-registry.mjs';
 import {reserveMinute} from '../../lib/basketball/balldontlie.mjs';
-import {BdlCollector, BDL_PLANS, BDL_SEEDS, collect, enqueue, ensureCollectState, planBatches, queryString, readRaw, setCollectState, bdlCollectView} from '../../lib/basketball/bdl-collect.mjs';
+import {BdlCollector, BDL_PLANS, BDL_SEEDS, FOOTBALL_LEAGUES, collect, computeAllowance, recordCompute, leaseTask, enqueue, ensureCollectState, planBatches, queryString, readRaw, setCollectState, bdlCollectView} from '../../lib/basketball/bdl-collect.mjs';
 
 const KEY = 'bdl-test-key-never-stored-0123456789';
 const T0 = Date.parse('2026-12-08T10:00:05Z'), CUTOFF = Date.parse('2026-12-14T12:00:00Z');
 async function world() {
   const db = database(); let t = T0; db.store.now = () => t; await db.store.init(); await registerSources(db.store);
-  await ensureCollectState(db.store, {cutoffAt: CUTOFF});
+  await ensureCollectState(db.store, {cutoffAt: CUTOFF, computeCapSeconds: 150 * 3600});
   return {...db, s: db.store, tick: ms => { t += ms; }, at: x => { t = x; }};
 }
 /** Fake provider. routes: path → (url, n) => {status, body}. Time advances with sleeps only. */
@@ -74,7 +74,7 @@ test('raw evidence is compressed, checksummed and free of the key; follow-up bat
     '/laliga/v1/matches': u => ({status: 200, body: u.searchParams.get('cursor') ? {data: matches.slice(3), meta: {}} : {data: matches.slice(0, 3), meta: {next_cursor: 77}}}),
     '/laliga/v1/team_match_stats': u => ({status: 200, body: {data: u.searchParams.getAll('match_ids[]').flatMap(id => [{match_id: Number(id), team_id: 1, corners: 5}, {match_id: Number(id), team_id: 2, corners: null}]), meta: {}}}),
   });
-  await enqueue(w.s, BDL_SEEDS.core.find(x => x.target === 'laliga-matches-2025'));
+  await enqueue(w.s, BDL_SEEDS.breadth.find(x => x.target === 'laliga-matches-2025'));
   const r1 = await collect(w.s, f.client());
   assert.equal(r1.requests, 2); assert.equal(r1.entities, 5);
   const plan = {league: 'laliga', path: '/laliga/v1/team_match_stats', idParam: 'match_ids', batch: 25, priority: 20};
@@ -113,8 +113,8 @@ test('the first 401 ends collection for good; production free endpoints keep the
   w.tick(60000); assert.ok(await reserveMinute(w.s), 'production limiter unaffected');
   // Cutoff: nothing is sent at or after it, and it can only move earlier.
   const w2 = await world();
-  assert.equal(Number((await ensureCollectState(w2.s, {cutoffAt: CUTOFF + 86400000})).cutoff_at), CUTOFF);
-  assert.equal(Number((await ensureCollectState(w2.s, {cutoffAt: CUTOFF - 86400000})).cutoff_at), CUTOFF - 86400000);
+  assert.equal(Number((await ensureCollectState(w2.s, {cutoffAt: CUTOFF + 86400000, computeCapSeconds: 150 * 3600})).cutoff_at), CUTOFF);
+  assert.equal(Number((await ensureCollectState(w2.s, {cutoffAt: CUTOFF - 86400000, computeCapSeconds: 150 * 3600})).cutoff_at), CUTOFF - 86400000);
   w2.at(CUTOFF - 86400000);
   const f2 = fake(w2, {'/v1/stats': () => ({status: 200, body: {data: [], meta: {}}})});
   await enqueue(w2.s, {target: 's', params: {path: '/v1/stats', query: {}}});
@@ -134,4 +134,32 @@ test('429 backs off at least 30 s and retries; 5xx retries are bounded and the t
   assert.equal(f.calls.filter(c => c.path === '/v2/odds').length, 3, 'three attempts, then later');
   const v = await bdlCollectView(w.s);
   assert.equal(v.state.state, 'run'); assert.equal(v.statuses['503'], 3); assert.ok(r.requests === 5);
+});
+
+test('football and basketball rotate by weight, so neither waits for the other; inventory reads one page only', async () => {
+  const w = await world();
+  for (let i = 0; i < 20; i++) await enqueue(w.s, {target: `f${String(i).padStart(2, '0')}`, params: {path: '/laliga/v1/match_events', query: {}}, priority: 1});
+  for (let i = 0; i < 20; i++) await enqueue(w.s, {target: `b${String(i).padStart(2, '0')}`, params: {path: '/v1/stats', query: {}}, priority: 99});
+  const lanes = [];
+  for (let i = 0; i < 20; i++) { const t = await leaseTask(w.s, 'me'); lanes.push(t.lane); }
+  const fb = lanes.filter(x => x === 'football').length;
+  assert.ok(fb >= 10 && fb <= 12, `football ${fb} of 20 at weight 55:45, despite basketball's lower priority`);
+  const w2 = await world();
+  const f = fake(w2, {'/wnba/v1/games': (u, n) => ({status: 200, body: {data: [{id: n}], meta: {next_cursor: n + 1}}})});
+  await enqueue(w2.s, BDL_SEEDS.breadth.find(x => x.target === 'wnba-inventory-2025'));
+  assert.equal((await collect(w2.s, f.client())).requests, 1);
+  // Every requested football competition is seeded; nothing undocumented is.
+  assert.deepEqual(FOOTBALL_LEAGUES.map(l => l.league).sort(), ['bundesliga', 'epl', 'fifa', 'laliga', 'ligue1', 'mls', 'seriea', 'ucl']);
+  assert.ok(!BDL_SEEDS.breadth.concat(BDL_SEEDS.depth).some(x => /europa|conference|caf|africa/i.test(x.params.path)));
+});
+
+test('the compute cap persists across restarts and can only shrink', async () => {
+  const w = await world();
+  assert.equal(await computeAllowance(w.s, 3000), 3000);
+  await recordCompute(w.s, 150 * 3600 - 1000);
+  assert.equal(await computeAllowance(w.s, 3000), 1000, 'the last run is shortened');
+  await ensureCollectState(w.s, {cutoffAt: CUTOFF, computeCapSeconds: 300 * 3600});
+  assert.equal(await computeAllowance(w.s, 3000), 1000, 'a restart with a larger cap does not raise it');
+  await recordCompute(w.s, 1000);
+  assert.equal(await computeAllowance(w.s, 3000), 0);
 });

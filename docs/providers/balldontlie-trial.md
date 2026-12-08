@@ -1,7 +1,10 @@
 # BALLDONTLIE ALL-ACCESS trial (data collection)
 
 ## What this is
-- A 7-day ALL-ACCESS trial on the production key, started on 2026-12-08. Expiry is taken as about 2026-12-15, pending the date on the dashboard.
+- A 7-day ALL-ACCESS trial on the production key, started on 2026-12-08.
+- The owner's dashboard shows the trial ending on **2026-12-15**. The exact time and timezone are not yet recorded.
+- The collector's cutoff is **2026-12-14 12:00 UTC**. The trial began on 8 December during the European morning, so a 7-day trial ends around that time on 15 December, roughly a day after the cutoff. This is an inference until the exact time is recorded.
+- If access ends earlier, the first 401 stops collection.
 - The owner confirmed they would schedule "Cancel at trial end" in the dashboard. After the trial, subscriptions paused for it resume.
 - Code: `lib/basketball/bdl-collect.mjs`. Runner: `scripts/azure/bdl-collect.mjs`.
   - It runs manually on `mnemba-import` and has no schedule.
@@ -28,22 +31,47 @@
 | `bdl_queue` | A resumable, leased queue. Cursor pages are chained as new tasks, so an interrupted run resumes where it stopped. |
 | `bdl_entities` | Matches and games seen in list responses, used to plan follow-up batches. |
 | `bdl_planned` | Which follow-up request already covers each match or game, so nothing is requested twice. |
+| `bdl_lanes` | Lane weights and how many tasks each lane has had (weighted rotation). |
 
-## Collection order (fixed before collection)
-1. LaLiga and Champions League match lists for 2026-27 and 2025-26. Then, for finished matches at least 6 hours old:
-   - team match statistics, batched 25 matches per request;
-   - match events, batched 6;
-   - lineups, batched 2;
-   - player match statistics, batched 2.
-2. NBA:
-   - game lists for 2026-27 and 2025-26;
-   - player box scores (`/v1/stats`, whole seasons by cursor);
-   - advanced stats (`/nba/v2/stats/advanced`, full game, `period=0`: pace, possessions, ratings);
-   - odds for finished games (`/v2/odds`, from 2025);
-   - lineups (from 2025-26).
-3. Older blocks, if the trial allows: NBA 2024-25 and 2023-24; LaLiga and Champions League 2022-23 to 2024-25.
+## Catalogue (docs read 2026-12-08)
+- **Football:** BALLDONTLIE documents 8 competitions, and all 8 are on the requested list: Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Champions League, MLS and FIFA World Cup (2018, 2022 and 2026 editions only).
+- **Not documented, so not collected:** Europa League, Conference League and any African competition.
+- **Basketball:** NBA plus 18 other leagues. Of those, WNBA, EuroLeague and NCAAB were read: each has games and GOAT-tier player statistics, but their fields differ from the NBA's. They get a one-page inventory only, and are kept separate from the NBA in identity, rules and evaluation.
+- **Collection order** is by competition and season, never by team.
 
-The order is by competition and season, never by team. Normalisation into model features happens afterwards from `bdl_raw`, at no request cost.
+## Collection plan and request allocation
+Football and basketball run in **separate lanes with a 55 : 45 weighted rotation**, so neither waits for the other. Within a lane, lower priority numbers go first.
+
+| Pass | Lane | What | Estimated requests |
+|---|---|---|---|
+| Breadth | football | Match lists, 2 recent seasons × 8 competitions | ~80 |
+| Breadth | football | Finished matches: team statistics (25 per request), events (6), lineups (2), player statistics (3) | ~4,900 |
+| Breadth | basketball | NBA 2025-26 and 2026-27: games, box scores (`/v1/stats`), advanced full-game stats (`period=0`), odds (from 2025), lineups (from 2025-26) | ~1,700 |
+| Breadth | basketball | Inventory: one page of WNBA, EuroLeague and NCAAB games | 3 |
+| Depth | football | Older seasons (2023-24, 2024-25; MLS 2024; World Cup 2018): the same follow-ups | ~7,500 |
+| Depth | basketball | NBA 2023-24 and 2024-25: games, box scores, advanced stats | ~900 |
+| **Total** | | | **~15,000** |
+
+- **Capacity.** About 3 requests a minute (2 while an NBA game is live) until the cutoff. That is roughly 24,000 requests if the collector runs every hour.
+- **Adjustments.** The allocation is revised from measured throughput and completeness in the progress log. Depth is seeded only after breadth has shown what each competition actually returns.
+- **Overlap with existing data.** TheStatsAPI already holds Premier League 2025-26 team statistics. BALLDONTLIE's statistics for that season (about 16 requests) are collected on purpose, as a cross-provider check of statistic and card definitions. They are not combined with TheStatsAPI's.
+
+## Compute control
+- Every collect run adds its wall time, plus 30 s of start-up, to `bdl_collect_state.compute_used_s`.
+- Once the persistent cap of **150 hours** is reached, a run refuses to start. The last run is shortened to fit.
+- At 0.25 vCPU / 0.5 GiB, Azure Container Apps consumption pricing gives about $0.027 an hour, so 150 hours is about $4. That is within the approved ~$5, before any free grant.
+- A restart can never raise the cap.
+
+## Competition status
+The status is updated after each pass. "Partial" always says what is missing.
+
+| Competition | Status |
+|---|---|
+| LaLiga, Champions League, Premier League, Serie A, Bundesliga, Ligue 1, MLS, World Cup | planned (breadth pass) |
+| NBA | planned (breadth pass) |
+| WNBA, EuroLeague, NCAAB | inventory only |
+| Other basketball leagues (CBA, EuroCup, BCL, ACB, BSL, GBL, LBA, BBL, LNB, ABA, LKL, VTB, BNXT, Israel) | deferred: docs not yet read, and no current product use |
+| Europa League, Conference League, African competitions | unavailable: not offered by the provider |
 
 ## Open questions
 - **Card definitions.** The docs do not say how second yellows and red cards are encoded in match events or in team statistics. Until that is settled from the raw data, cards from this source are kept separate and are not combined with other providers.
