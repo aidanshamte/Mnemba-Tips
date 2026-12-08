@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {database} from '../football-db.mjs';
 import {saveRaw} from '../../lib/basketball/bdl-collect.mjs';
-import {footballMatch, nbaGame, footballTeamStats, nbaTeamBox, normalizeBdl, leagueOf} from '../../lib/basketball/bdl-normalize.mjs';
+import {footballMatch, nbaGame, footballTeamStats, nbaTeamBox, normalizeBdl, leagueOf, goalEvents} from '../../lib/basketball/bdl-normalize.mjs';
 
 const fm = (o = {}) => ({id: 1, season: 2025, home_team_id: 5, away_team_id: 14, date: '2026-05-24T15:00:00.000Z', status: 'STATUS_FULL_TIME', status_state: 'final', status_detail: 'FT', home_score: 0, away_score: 3, first_half_home_score: 0, first_half_away_score: 2, ...o});
 const ng = (o = {}) => ({id: 9, season: 2025, datetime: '2025-10-21T23:30:00.000Z', status: 'Final', status_state: 'final', period: 6, postseason: false, postponed: false, home_team_score: 125, visitor_team_score: 124,
@@ -79,4 +79,28 @@ test('normalizeBdl reads stored evidence only, keeps the latest fetch, and is id
     const text = pipelineLines(await improvementPipeline(s, {start: 0, end: t + 1})).join(' | ');
     assert.match(text, /epl 3 valid\/0 held back \(1 per request\)/); assert.match(text, /nba 3 valid/);
   } finally { db.sqlite.close(); }
+});
+
+test('half-score inconsistency: a final reproduced by goal events stands (field not used); otherwise quarantined', async () => {
+  const H = 1, A = 2, g = (team, time, period, extra = {}) => ({event_type: 'goal', team_id: team, event_time: time, period, ...extra}), other = {event_type: 'substitution', team_id: H, event_time: 60, period: 2};
+  const m = (over = {}) => ({id: 9, season: 2025, date: '2025-09-01T12:00:00Z', status: 'STATUS_FULL_TIME', status_state: 'final', home_team_id: H, away_team_id: A, home_score: 4, away_score: 0, first_half_home_score: 2, first_half_away_score: 0, second_half_home_score: 1, second_half_away_score: 0, ...over});
+  // Production case bundesliga 2238: second-half field omits a stoppage-time goal (event minute 90).
+  const ev = [g(H, 14, 1), g(H, 23, 1), g(H, 81, 2), g(H, 90, 2), other];
+  const ok = footballMatch('bundesliga', m(), ev);
+  assert.equal(ok.state, 'ok'); assert.deepEqual([ok.reg_home, ok.reg_away, ok.ht_home, ok.ht_away], [4, 0, 2, 0]); assert.match(ok.reason, /final verified by goal events; second-half field not used$/);
+  assert.equal(footballMatch('bundesliga', m()).state, 'quarantined', 'no events: still quarantined');
+  assert.match(footballMatch('bundesliga', m()).reason, /no goal events to check the final/);
+  // Events agree with the halves, not the final (epl 3818207): the conflict is kept.
+  const bad = footballMatch('epl', m({home_score: 2, away_score: 2, first_half_home_score: 0, first_half_away_score: 0, second_half_home_score: 1, second_half_away_score: 2}), [g(A, 46, 2), g(H, 83, 2), g(A, 88, 2), other]);
+  assert.equal(bad.state, 'quarantined'); assert.match(bad.reason, /goal events do not confirm the final/);
+  // Own goals are credited to team_id (the benefiting team); half-time not confirmed by events is dropped, not guessed.
+  const og = footballMatch('epl', m({home_score: 1, away_score: 1, first_half_home_score: 1, first_half_away_score: 0, second_half_home_score: 0, second_half_away_score: 0}), [g(A, 30, 1, {is_own_goal: true}), g(H, 90, 2), other]);
+  assert.equal(og.state, 'ok'); assert.equal(og.ht_home, null); assert.match(og.reason, /half-time not verified/);
+  // AET without extra-time fields (ucl 487925): extra time from period 3-4 goal events; regulation from the halves.
+  const aet = footballMatch('ucl', m({status: 'STATUS_FINAL_AET', status_detail: 'AET', home_score: 3, away_score: 2, first_half_home_score: 1, first_half_away_score: 0, second_half_home_score: 2, second_half_away_score: 0}),
+    [g(H, 37, 1), g(H, 70, 2), g(H, 82, 2), g(A, 105, 3), g(A, 119, 4), other]);
+  assert.equal(aet.state, 'ok'); assert.deepEqual([aet.reg_home, aet.reg_away, aet.ot_periods], [3, 0, 1]); assert.match(aet.reason, /extra-time score from goal events/);
+  // Shoot-out goals never count; a goal for an unknown team voids the check.
+  assert.deepEqual(goalEvents([g(H, 10, 1), g(A, 120, 'penalties'), g(A, 121, 5), other], H, A).reg, [1, 0]);
+  assert.equal(goalEvents([g(99, 10, 1), other, other], H, A), null);
 });

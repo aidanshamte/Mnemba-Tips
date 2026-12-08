@@ -108,9 +108,17 @@ How to read these figures:
 - **NBA regulation score:** Q1–Q4, with overtime counted separately. Quarters plus overtime must equal the final score.
 - **Missing values:** stay null.
 - **Inconsistent rows:** quarantined with a reason.
-- **Provider inconsistencies (17:52 UTC run):** 18 finished matches have half scores that do not add up to the provider's own final score. Examples: San Jose at Austin, final 1–1 but home halves 0+0; Kansas City at Dallas, final 4–3 but home halves 3+2.
-  - Bundesliga 4, Premier League 4, MLS 4, Ligue 1 3, Champions League 2, La Liga 1.
-  - Which figure is right cannot be told from the provider, so these matches and their statistics rows are quarantined. That is about 0.09% of validated finals.
+- **Provider half-score inconsistencies (resolved from raw evidence, `bdl-normalize-2`):** 18 finished matches had half scores that did not add up to the provider's own final. In every record the fields are interval scores (first half, second half), not cumulative ones. The provider's own goal events (`match_events`) were used as an independent check.
+  - **How reliable the events are:** across 3,912 verified finals, events credit own goals to the benefiting team (306 of 306 decidable cases) and reproduce 95% of finals (3,714 of 3,912).
+  - **13 FT matches:** the goal events reproduce the final.
+    - In 11, the second-half field omits a stoppage-time goal (event minute 90); in 2 (Ligue 1), the second-half field is higher than the final.
+    - The final stands. The second-half field is not used, and the half-time score is kept only where the events confirm it.
+  - **2 Champions League AET matches:** the provider leaves the extra-time fields empty. Goal events in periods 3–4 give extra time of 0–2 and 2–0, and the halves give regulation 3–0, reconciling with the finals. The extra time is taken from the events.
+  - **3 matches stay quarantined:**
+    - Premier League 3818207: events agree with the halves (1–2), not the final (2–2).
+    - MLS 246320: events and halves give 5–3, the final 4–3.
+    - MLS 246260: only one goal event against a 1–2 final.
+  - A quarantine is never cleared just to raise counts. A match whose events don't reproduce the final stays quarantined, with the reason recorded.
   - Two MLS statistics rows are quarantined for possession not summing to 100.
 
 ## Open questions
