@@ -102,7 +102,7 @@ The tables show paired per-match Brier differences on identical matches, with bo
 
 One Premier League season does not validate other competitions.
 
-## Prospective shadow (`count-shadow`, from 2026-12-06)
+## Prospective shadow (`count-shadow`, capturing from 2026-12-08)
 - **What is captured:** every 5DollarFootballAPI fixture 15 minutes to 6 hours before kickoff, with base, special-nb-1 and the locked candidate, for corners and goals.
 - **Inputs:** only results already final at capture time.
 - **Storage:** `count_shadow_predictions`. Rows are insert-once, never displayed, and never used for Top picks.

@@ -184,6 +184,13 @@ test('cross-checks never pair different clubs that only share City/United; a mis
   assert.equal(teamMatch('Manchester United', 'Manchester City'), false);
   assert.equal(teamMatch('Man City', 'Manchester City'), true);
   assert.equal(teamMatch('Newcastle', 'Newcastle United'), true);
+  // Production 2026-12-08: Champions League matches were paired with UEFA Youth League fixtures of the same clubs.
+  assert.equal(teamMatch('Sabah FK', 'Sabah FK U19'), false);
+  assert.equal(teamMatch('RB Leipzig', 'RB Leipzig U19'), false);
+  assert.equal(teamMatch('Barcelona', 'Barcelona B'), false);
+  assert.equal(teamMatch('Arsenal', 'Arsenal Women'), false);
+  assert.equal(teamMatch('Barcelona U19', 'FC Barcelona U19'), true);
+  assert.equal(teamMatch('RC Lens', 'Lens'), true);
   const w = await world();
   const api = fakeApi({routes: {'/football/matches': {status: 200, body: {data: [match(0, {home_team: {id: 'tm_x', name: 'Manchester City'}, away_team: {id: 'tm_y', name: 'Leeds United'}, score: {home: 3, away: 2}})], meta: {total_pages: 1}}}}});
   await enqueue(w.s, {kind: 'season', target: 'sn_1', params: {competition_id: 'comp_1', page: 1, stats: true}, priority: 20});
