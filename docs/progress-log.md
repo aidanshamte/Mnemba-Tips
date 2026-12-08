@@ -44,3 +44,19 @@ Newest first. Facts only, with the evidence that supports each line. Model resul
   - At 15:20 UTC: 29 due, 29 captured, all before kickoff (0 at or after), 0 withheld, 0 failed.
   - Cause: the stage was being deferred for lack of time, which PR #121's earlier ordering fixed.
   - The 09:20 and 12:20 runs predated that image and captured 0.
+- **2026-12-08 (evening): evaluation and data releases.**
+  - **Releases:**
+    - PR #123: public-model refresh.
+    - PR #124: normaliser.
+    - PR #125: basketball shadow `bball-drift-1` and the improvement register.
+    - PR #126: World Cup record shape.
+  - **Backups:**
+    - The full-scope backup before the new tables was verified: 98 tables, 2,660,130 rows, SHA-256 match, 0 mismatches.
+    - A football-only backup taken first by mistake (scope not set) is kept, not relied on.
+  - **New tables:** first created with 32-bit integer columns, because the store's type translation was bypassed. They were widened to BIGINT while still empty.
+  - **Composite check:** across stored forecasts, API, cards and match pages, 31 of 31 composite matches agree on probabilities, save time and model. 2 match pages withhold a pick as "needs refreshed evidence", by design.
+  - **Football, by group:** `stat-features-1` vs `poisson-temporal-2` on 552 matches.
+    - Priority leagues (42): inconclusive.
+    - Other competitions (510): improved.
+    - No competition has 15+ matches yet.
+  - **Basketball:** `bball-elo-2` prospective win Brier is 0.2645 (worse than a constant 50%). The structural home-margin bias led to the `bball-drift-1` pre-registration.
