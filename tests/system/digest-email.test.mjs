@@ -2,6 +2,7 @@
 // no tracking or scripts, accurate plain text.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import {renderDigest, previewRows, humanDate} from '../../lib/football/digest-email.mjs';
 
 const row = (i, outcome, extra = {}) => ({sport: 'football', league: i % 3 ? 'Premier League' : 'Serie A', home: `Home ${i}`, away: `Away ${i}`, kickoff: Date.parse('2026-11-30T15:00:00Z'), selection: 'Over 1.5 goals', market: 'goals over 1.5', probability: 0.72, publishedAt: Date.parse('2026-11-30T08:00:00Z'), ruleVersion: 'matchday-preference-2', final: outcome === 'pending' ? null : '2-1', outcome, matchId: `m${i}`, ...extra});
@@ -49,6 +50,26 @@ test('large report: representative preview (losses included), totals for the who
   for (const k of ['correct', 'incorrect', 'pending', 'void']) assert.ok(kinds.has(k), `${k} represented`);
   assert.match(m.html, new RegExp(`Showing ${m.shown} of 400`)); assert.match(m.html, new RegExp(`${d.overview.correct} of ${d.overview.decisive} decisive`));
   assert.match(m.text, new RegExp(`showing ${m.shown} of 400`));
+});
+
+test('a day with every outcome and oversized sections renders promptly (production 2026-12-07: endless shrink loop)', () => {
+  // Seven outcome groups keep previews at 7+ rows; sections without a preview cap keep the HTML over budget.
+  const outcomes = ['correct', 'incorrect', 'pending', 'void', 'push', 'excluded', 'unresolved'];
+  const code = `
+    import {renderDigest} from ${JSON.stringify(new URL('../../lib/football/digest-email.mjs', import.meta.url).href)};
+    const outcomes = ${JSON.stringify(outcomes)};
+    const row = i => ({sport: 'football', league: 'L' + (i % 9), home: 'Home team ' + i, away: 'Away team ' + i, kickoff: 0, selection: 'Over 1.5 goals', probability: 0.7, final: '1-0', outcome: outcomes[i % 7], matchId: 'm' + i});
+    const rows = Array.from({length: 700}, (_, i) => row(i));
+    const d = {date: '2026-12-06', timezone: 'America/New_York', rows, late: rows.slice(0, 300), experimentalRows: rows.slice(0, 300), markets: [], leagues: [], basketball: {}, improvement: {verdict: 'n/a'}, notes: [],
+      shown: {football: {rows, matches: 700, shown: 700, withSavedForecast: 700, preference: 700, lean: 0, correct: 100, incorrect: 100, pending: 100, push: 100, void: 100, excluded: 100, unresolved: 100, decisive: 200, hitRate: 0.5, withoutEstimate: {}},
+        basketball: {rows: [], matches: 0, shown: 0, withSavedForecast: 0, preference: 0, lean: 0, correct: 0, incorrect: 0, pending: 0, push: 0, void: 0, excluded: 0, unresolved: 0, decisive: 0, hitRate: null, withoutEstimate: {}}},
+      overview: {distinctMatches: 700, matchesWithForecast: 700, matchesWithPrimaryPick: 700, correct: 100, incorrect: 100, push: 100, void: 100, pending: 100, unresolved: 100, excluded: 100, decisive: 200, hitRate: 0.5}};
+    const m = renderDigest(d); console.log(JSON.stringify({shown: m.shown, bytes: Buffer.byteLength(m.html)}));`;
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], {timeout: 20000, encoding: 'utf8'});
+  assert.equal(r.signal, null, 'rendering did not finish within 20 s');
+  assert.equal(r.status, 0, r.stderr);
+  const res = JSON.parse(r.stdout.trim().split(String.fromCharCode(10)).at(-1).trim());
+  assert.ok(res.shown >= 7 && res.shown < 700, `representative preview kept (${res.shown})`);
 });
 
 test('human-readable date', () => { assert.equal(humanDate('2026-03-08'), 'Sunday, 8 March 2026'); });
