@@ -81,7 +81,8 @@ test('health signals count stalled live records; CSV carries corner/card settlem
     const f = {...normalizeFixture('api-football', apiFixture(9702, 'NS', '2026-11-26T09:00:00Z', 10, 20))};
     await w.service.saveFixtures([f]);
     const hist = []; for (let i = 0; i < 24; i++) hist.push({startsAt: now - (40 - i) * 864e5, status: 'FT', home: i % 2 ? f.home : {id: 'o'}, away: i % 2 ? {id: 'o'} : f.away, corners: {home: 6, away: 4}, cards: {home: {yellow: 2, red: 0}, away: {yellow: 1, red: 1}}});
-    const special = specialMarkets(f, hist, f.startsAt), asOf = f.startsAt - 3600000;
+    // A forecast recorded before cards were withheld (2026-12-08) carries a cards estimate; it is still settled.
+    const special = {...specialMarkets(f, hist, f.startsAt), cards: {totals: [2.5, 3.5, 4.5, 5.5].map(line => ({line, over: 0.5})), home: [], away: []}}, asOf = f.startsAt - 3600000;
     await w.store.run('INSERT INTO analysis_forecasts(id,fixture_id,model_version,as_of,kickoff_at,max_known_at,training_allowed,payload,evidence_ids) VALUES(?,?,?,?,?,?,?,?,?)', 'fs1', f.id, 'poisson-temporal-1', asOf, f.startsAt, asOf - 1, 1, JSON.stringify({probabilities: [0.5, 0.3, 0.2], special}), '[]');
     const settled = settleSpecial(special, {corners: {home: 7, away: 5}, cards: {home: {yellow: 3, red: 0}, away: {yellow: 1, red: 1}}});
     await w.store.run('INSERT INTO analysis_grade_audit(id,forecast_id,fixture_id,recorded_at,state,revision,payload) VALUES(?,?,?,?,?,?,?)', 'ga1', 'fs1', f.id, now, 'graded', 'r1', JSON.stringify({homeScore: 1, awayScore: 0, resultCorrect: true, special: settled}));

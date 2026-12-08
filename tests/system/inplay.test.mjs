@@ -120,7 +120,11 @@ test('corners and cards: own count models, withheld without enough history, sett
   // Goals are irrelevant to the corner model.
   const goals = specialMarkets(f, hist.map(g => ({...g, homeScore: 5, awayScore: 4})), NOW);
   assert.deepEqual(goals.corners.expected, m.corners.expected);
-  assert.equal(settleSpecial(m, {corners: {home: 6, away: 5}, cards: undefined}).cards.state, 'pending');
+  // Cards are withheld (definition unverified); corners are not. A cards estimate recorded earlier is still settled.
+  assert.match(m.cards.withheld, /second yellows, straight reds, bench cards/); assert.ok(m.corners.expected);
+  const legacy = {...m, cards: {totals: [{line: 3.5, over: 0.5}], home: [], away: []}};
+  assert.equal(settleSpecial(legacy, {corners: {home: 6, away: 5}, cards: undefined}).cards.state, 'pending');
+  assert.equal(settleSpecial(legacy, {corners: {home: 6, away: 5}, cards: {home: {yellow: 3, red: 0}, away: {yellow: 1, red: 0}}}).cards.totals[0].outcome, 'over');
   assert.equal(settleSpecial(m, {corners: {home: 6, away: 5}}).corners.totals.find(x => x.line === 10.5).outcome, 'over');
   assert.ok(Math.abs(overProbability(3, Infinity, 2.5) - (1 - Math.exp(-3) * (1 + 3 + 4.5))) < 1e-12);
 });
