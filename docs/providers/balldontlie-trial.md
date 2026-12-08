@@ -56,6 +56,18 @@ Football and basketball run in **separate lanes with a 55 : 45 weighted rotation
 - **Adjustments.** The allocation is revised from measured throughput and completeness in the progress log. Depth is seeded only after breadth has shown what each competition actually returns.
 - **Overlap with existing data.** TheStatsAPI already holds Premier League 2025-26 team statistics. BALLDONTLIE's statistics for that season (about 16 requests) are collected on purpose, as a cross-provider check of statistic and card definitions. They are not combined with TheStatsAPI's.
 
+## Observed behaviour (probe, 2026-12-08: 15 requests, all HTTP 200)
+- **Bundesliga ignores `seasons[]`.** It returns every match since 2010, newest first, and each row carries its own `season`.
+  - The first season task to notice walks the full list once, which is about 50 requests. Every other season task for that path is skipped without a request.
+  - Each match is indexed by its own season.
+- **Match rows** carry:
+  - `status_state: "final"`;
+  - first- and second-half scores;
+  - referee, formations and managers (null in some older rows);
+  - attendance.
+- **NBA games** filter by season correctly. They carry quarter and overtime scores and `status_state`.
+- **Raw storage** compresses about 10:1 (1.2 MB of responses to 115 KB).
+
 ## Compute control
 - Every collect run adds its wall time, plus 30 s of start-up, to `bdl_collect_state.compute_used_s`.
 - Once the persistent cap of **150 hours** is reached, a run refuses to start. The last run is shortened to fit.

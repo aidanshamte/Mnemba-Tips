@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {database} from '../football-db.mjs';
 import {registerSources} from '../../lib/football/source-registry.mjs';
 import {reserveMinute} from '../../lib/basketball/balldontlie.mjs';
-import {BdlCollector, BDL_PLANS, BDL_SEEDS, FOOTBALL_LEAGUES, collect, computeAllowance, recordCompute, leaseTask, enqueue, ensureCollectState, planBatches, queryString, readRaw, setCollectState, bdlCollectView} from '../../lib/basketball/bdl-collect.mjs';
+import {BdlCollector, BDL_PLANS, BDL_SEEDS, FOOTBALL_LEAGUES, collect, computeAllowance, recordCompute, leaseTask, reindexEntities, enqueue, ensureCollectState, planBatches, queryString, readRaw, setCollectState, bdlCollectView} from '../../lib/basketball/bdl-collect.mjs';
 
 const KEY = 'bdl-test-key-never-stored-0123456789';
 const T0 = Date.parse('2026-12-08T10:00:05Z'), CUTOFF = Date.parse('2026-12-14T12:00:00Z');
@@ -162,4 +162,21 @@ test('the compute cap persists across restarts and can only shrink', async () =>
   assert.equal(await computeAllowance(w.s, 3000), 1000, 'a restart with a larger cap does not raise it');
   await recordCompute(w.s, 1000);
   assert.equal(await computeAllowance(w.s, 3000), 0);
+});
+
+test('a league that ignores the season filter is walked once; each match keeps its own season', async () => {
+  const w = await world();
+  // Provider ignores seasons[]: every request returns the full list, newest first, two pages.
+  const all = [2026, 2025, 2024].flatMap(season => [1, 2].map(i => ({id: season * 10 + i, season, date: `${season}-09-0${i}T15:00:00Z`, status: 'STATUS_FULL_TIME', status_state: 'final'})));
+  const f = fake(w, {'/bundesliga/v1/matches': u => u.searchParams.get('cursor') ? {status: 200, body: {data: all.slice(3), meta: {}}} : {status: 200, body: {data: all.slice(0, 3), meta: {next_cursor: 9}}}});
+  for (const x of BDL_SEEDS.breadth.filter(x => x.target.startsWith('bundesliga-matches'))) await enqueue(w.s, x);
+  const r = await collect(w.s, f.client());
+  assert.equal(r.requests, 2, 'one walk of the full list, not one per season');
+  const seasons = await w.s.all("SELECT season, COUNT(*) n FROM bdl_entities WHERE league='bundesliga' GROUP BY season ORDER BY season");
+  assert.deepEqual(seasons.map(x => [Number(x.season), Number(x.n)]), [[2024, 2], [2025, 2], [2026, 2]]);
+  assert.match((await w.s.one("SELECT last_error FROM bdl_queue WHERE id='list:bundesliga-matches-2026'")).last_error ?? '', /covered by bundesliga-matches-2025/);
+  // Rebuilding from raw gives the same index without requests.
+  await w.s.run('DELETE FROM bdl_entities');
+  assert.equal((await reindexEntities(w.s)).entities, 6); assert.equal(f.calls.length, 2);
+  assert.equal(Number((await w.s.one("SELECT COUNT(*) n FROM bdl_entities WHERE season=2024")).n), 2);
 });
