@@ -162,7 +162,7 @@ test('best-effort stages that get no time are incomplete, not a failed run; core
     const service = {initialize: async () => {}, sync: async j => j === 'research' ? {skipped: 'Another synchronization is running'} : {outcome: 'success'}};
     const run = await runScheduled({cron: '0 * * * *', scheduledTime: 1}, {DB: db}, {now: () => Date.now(), service});
     assert.equal(run.state, 'success'); assert.equal(run.results.find(r => r.job === 'research').state, 'incomplete');
-    const core = {initialize: async () => {}, sync: async j => j === 'snapshots' ? {skipped: 'Another synchronization is running'} : {outcome: 'success'}};
+    const core = {initialize: async () => {}, sync: async j => j === 'results' ? {skipped: 'Another synchronization is running'} : {outcome: 'success'}};
     assert.equal((await runScheduled({cron: '0 * * * *', scheduledTime: 2}, {DB: db}, {now: () => Date.now(), service: core})).state, 'partial');
   } finally { sqlite.close(); }
 });
