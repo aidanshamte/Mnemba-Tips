@@ -99,6 +99,11 @@ test('stage: sync through the provider, immutable pre-game predictions, idempote
     assert.ok(Math.abs(d.margin.expected - b.margin.expected - d.drift.marginShift) < 1e-9 && d.drift.window <= 150 && d.shadow === true);
     assert.deepEqual(d.total, b.total, 'totals unchanged'); assert.ok(Math.abs(d.winner.home + d.winner.away - 1) < 1e-12);
     assert.equal(Math.sign(d.winner.home - b.winner.home), Math.sign(d.drift.marginShift), 'win probability moves with the margin shift');
+    // Pre-registered shadow bball-hca-1: same ratings, fitted home advantage, totals unchanged, never public.
+    assert.equal(r.hcaShadow, 1, JSON.stringify({hcaError: r.hcaError})); const hc = rows['bball-hca-1'];
+    assert.ok(hc.shadow === true && hc.hca.fittedElo >= 0 && hc.hca.fittedElo <= 100 && hc.hca.baseElo === 100); assert.deepEqual(hc.total, b.total, 'totals unchanged');
+    assert.ok(Math.abs(hc.winner.home + hc.winner.away - 1) < 1e-12 && Math.abs(hc.teamTotals.home.expected + hc.teamTotals.away.expected - b.total.expected) < 1e-9);
+    assert.equal(Math.sign(hc.winner.home - b.winner.home), Math.sign(hc.hca.fittedElo - 100), 'win probability moves with the home advantage');
     // The game finishes: graded once.
     w.at(Date.parse('2026-11-28T04:00:00Z'));
     await saveGames(w.store, [normalizeGame(bdl(9001, '2026-11-28T00:30:00Z', 1, 4, 118, 101, {season: 2026}), w.store.now())]);
@@ -111,6 +116,12 @@ test('stage: sync through the provider, immutable pre-game predictions, idempote
     assert.equal(v.evaluation.state, 'evaluated');
     const g = await basketballGame(w.service, 'balldontlie:9001');
     assert.equal(g.grade.winnerCorrect, true); assert.equal(g.form.home.length, 5);
+    // Shadow candidates are never public: with production removed, the match page and the list show no shadow forecast.
+    const prodIds = (await w.store.all("SELECT id FROM basketball_predictions WHERE game_id='balldontlie:9001' AND model_version='bball-elo-2'")).map(x => x.id);
+    for (const id of prodIds) { await w.store.run('DELETE FROM basketball_grades WHERE prediction_id=?', id); await w.store.run('DELETE FROM basketball_predictions WHERE id=?', id); }
+    const g2 = await basketballGame(w.service, 'balldontlie:9001');
+    assert.ok(!['bball-drift-1', 'bball-hca-1'].includes(g2.prediction?.model), 'no shadow on the match page: ' + g2.prediction?.model);
+    const shown = JSON.stringify(await basketballView(w.service)); assert.ok(!shown.includes('bball-drift-1') && !shown.includes('bball-hca-1'), 'no shadow in the list');
   } finally { w.sqlite.close(); }
 });
 
@@ -225,7 +236,7 @@ test('next forecast consumes the newest result: a game is re-forecast after a te
     w.at(Date.parse('2026-11-28T03:00:00Z'));
     await saveGames(w.store, [normalizeGame(bdl(9101, '2026-11-28T00:30:00Z', 1, 4, 80, 130, {season: 2026}), w.store.now())]);
     const r = await basketballStage(w.service);
-    assert.equal(r.refreshed, 1); assert.equal(r.graded, 3, 'production, profile shadow and drift shadow forecasts of the finished game');
+    assert.equal(r.refreshed, 1); assert.equal(r.graded, 4, 'production, profile shadow, drift shadow and home-advantage shadow forecasts of the finished game');
     const all = await rows('balldontlie:9102'); assert.equal(all.length, 2, 'earlier forecast kept as history');
     const [a, b] = all.map(x => JSON.parse(x.payload));
     assert.notEqual(a.winner.home, b.winner.home, 'the new result changed the forecast');
