@@ -12,7 +12,7 @@ const ng = (o = {}) => ({id: 9, season: 2025, datetime: '2025-10-21T23:30:00.000
   home_team: {id: 21}, visitor_team: {id: 11}, ...o});
 
 test('leagues by path; NBA v1 and v2 are one league', () => {
-  assert.equal(leagueOf('/v1/games'), 'nba'); assert.equal(leagueOf('/nba/v2/stats/advanced'), 'nba'); assert.equal(leagueOf('/epl/v2/matches'), 'epl'); assert.equal(leagueOf('/fifa/worldcup/v1/matches'), 'fifa');
+  assert.equal(leagueOf('/v1/games'), 'nba'); assert.equal(leagueOf('/nba/v2/stats/advanced'), 'nba'); assert.equal(leagueOf('/v2/odds'), 'nba', 'NBA odds are basketball, not a league called v2'); assert.equal(leagueOf('/epl/v2/matches'), 'epl'); assert.equal(leagueOf('/fifa/worldcup/v1/matches'), 'fifa');
 });
 
 test('football matches: verified finals only; void and scheduled are not validated; impossible scores quarantined', () => {
