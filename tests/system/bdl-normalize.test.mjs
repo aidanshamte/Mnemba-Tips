@@ -21,6 +21,12 @@ test('football matches: verified finals only; void and scheduled are not validat
   assert.equal(footballMatch('ligue1', fm({status: 'STATUS_CANCELED', status_state: 'post'})).state, 'void');
   assert.equal(footballMatch('epl', fm({first_half_away_score: 4})).state, 'quarantined');
   assert.equal(footballMatch('epl', fm({home_score: null})).state, 'quarantined');
+  // FIFA endpoint shape: nested teams and season, separate extra time and penalties.
+  const wc = {id: 1, datetime: '2026-06-11T19:00:00.000Z', status: 'completed', status_state: 'final', season: {id: 1, year: 2026}, home_team: {id: 1}, away_team: {id: 2}, home_score: 2, away_score: 0, first_half_home_score: 1, first_half_away_score: 0, second_half_home_score: 1, second_half_away_score: 0, extra_time_home_score: null, extra_time_away_score: null, home_score_penalties: null};
+  const w1 = footballMatch('fifa', wc); assert.equal(w1.state, 'ok'); assert.deepEqual([w1.season, w1.home_team_id, w1.reg_home, w1.reg_away, w1.ot_periods], [2026, 1, 2, 0, 0]);
+  const w2 = footballMatch('fifa', {...wc, home_score: 3, away_score: 2, second_half_away_score: 2, extra_time_home_score: 1, extra_time_away_score: 0, home_score_penalties: 4});
+  assert.equal(w2.state, 'ok'); assert.deepEqual([w2.reg_home, w2.reg_away, w2.ot_periods], [2, 2, 1], 'regulation from halves; extra time separate; penalties ignored');
+  assert.equal(footballMatch('fifa', {...wc, home_score: 5}).state, 'quarantined', 'halves must reconcile with the final');
   const aet = footballMatch('ucl', fm({status_detail: 'AET'})); assert.equal(aet.state, 'ok'); assert.equal(aet.reg_home, null, 'extra time: regulation score unknown, not assumed');
 });
 
