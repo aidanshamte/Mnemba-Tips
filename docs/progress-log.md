@@ -37,3 +37,10 @@ Newest first. Facts only, with the evidence that supports each line. Model resul
   - An automatic guard returns the public model to `poisson-temporal-2` if the composite is significantly worse over at least 150 matches.
   - Published picks, cards and match pages now key qualification records by model version consistently.
   - See `docs/models/composite-sf1-pt2-1.md`.
+- **2026-12-08 15:10:27 UTC: `sf1-pt2-1` activated.**
+  - All 76 composites checked against their capture with no mismatch.
+  - The 48 upcoming matches still served by the fallback were captured before the release. The refresh fix ships in PR #123.
+- **count-shadow resolved by a natural run.**
+  - At 15:20 UTC: 29 due, 29 captured, all before kickoff (0 at or after), 0 withheld, 0 failed.
+  - Cause: the stage was being deferred for lack of time, which PR #121's earlier ordering fixed.
+  - The 09:20 and 12:20 runs predated that image and captured 0.
