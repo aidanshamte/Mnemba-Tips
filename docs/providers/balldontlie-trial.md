@@ -77,14 +77,47 @@ Football and basketball run in **separate lanes with a 55 : 45 weighted rotation
 ## Competition status
 The status is updated after each pass. "Partial" always says what is missing.
 
-| Competition | Status |
-|---|---|
-| LaLiga, Champions League, Premier League, Serie A, Bundesliga, Ligue 1, MLS, World Cup | planned (breadth pass) |
-| NBA | planned (breadth pass) |
-| WNBA, EuroLeague, NCAAB | inventory only |
-| Other basketball leagues (CBA, EuroCup, BCL, ACB, BSL, GBL, LBA, BBL, LNB, ABA, LKL, VTB, BNXT, Israel) | deferred: docs not yet read, and no current product use |
-| Europa League, Conference League, African competitions | unavailable: not offered by the provider |
+Measured 2026-12-08 at about 17:30 UTC, from `bdl-normalize-1` (validated records only).
+- "Finals" counts matches with a verified final score.
+- "Statistics" counts finished matches whose two team-statistics rows pass every check.
+- Requests are successful responses to date.
+
+| Competition | Status | Finals validated (seasons) | Statistics | Requests | Validated per request |
+|---|---|---|---|---|---|
+| Premier League | **collected** (2025-26 full; 2026-27 to date) | 520 (2025, 2026) | 520 of 520 | 132 | 11.8 |
+| La Liga | **collected** (2025-26 full; 2026-27 to date) | 531 | 531 of 531 | 174 | 9.2 |
+| Serie A | **partial**: results 2010–2026; statistics 2025 onward | 6,083 | 520 | 86 | 82.8 |
+| Bundesliga | **partial**: results 2010–2026; statistics still being collected | 4,961 | 414 | 169 | 34.3 |
+| Ligue 1 | **partial**: results 2010–2026; statistics still being collected | 5,871 (103 void) | 422 | 129 | 52.1 |
+| Champions League | **partial**: results 2010–2026; statistics still being collected | 2,221 | 279 | 35 | 79.4 |
+| MLS | **collected** (2025, 2026) | 1,077 | 1,076 (2 rows quarantined) | 56 | 57.7 |
+| FIFA World Cup | **collected** (2022, 2026). The first run quarantined all 168 because of a normaliser defect, fixed in PR #126 | 168 | 168 | 67 | 7.5 |
+| NBA | **collected** (2025-26 full; 2026-27 to date): games, box scores, advanced statistics | 1,662 | 1,662 (team box scores reconcile with final scores) | 695 | 7.2 |
+| WNBA, EuroLeague, NCAAB | **inventory only** (one page each) | — | — | 3 | — |
+| Other basketball leagues (CBA, EuroCup, BCL, ACB, BSL, GBL, LBA, BBL, LNB, ABA, LKL, VTB, BNXT, Israel) | **deferred**: no current product use | — | — | 0 | — |
+| Europa League, Conference League, African competitions | **unavailable**: not offered by the provider | — | — | 0 | — |
+
+How to read these figures:
+- The per-request rate is high where one list response holds many finished matches (unfiltered league lists).
+- It is lower where requests fetch statistics 25 matches at a time, plus events and lineups. Those carry the fields the models need: corners, cards, shots, xG and box scores.
+- Downloaded data is not an accuracy improvement. Measured effects are in `docs/improvement-register.md`.
+
+## Normalisation (`bdl-normalize-1`, PRs #124 and #126)
+- **Source:** stored responses only; the normaliser makes no provider requests. It re-runs every 5 hours during collection.
+- **Football regulation score:** taken from the two halves. Extra time is separate, and penalties are never counted as goals.
+- **NBA regulation score:** Q1–Q4, with overtime counted separately. Quarters plus overtime must equal the final score.
+- **Missing values:** stay null.
+- **Inconsistent rows:** quarantined with a reason.
+- **Provider inconsistencies (17:52 UTC run):** 18 finished matches have half scores that do not add up to the provider's own final score. Examples: San Jose at Austin, final 1–1 but home halves 0+0; Kansas City at Dallas, final 4–3 but home halves 3+2.
+  - Bundesliga 4, Premier League 4, MLS 4, Ligue 1 3, Champions League 2, La Liga 1.
+  - Which figure is right cannot be told from the provider, so these matches and their statistics rows are quarantined. That is about 0.09% of validated finals.
+  - Two MLS statistics rows are quarantined for possession not summing to 100.
 
 ## Open questions
 - **Card definitions.** The docs do not say how second yellows and red cards are encoded in match events or in team statistics. Until that is settled from the raw data, cards from this source are kept separate and are not combined with other providers.
-- **Trial end.** The exact expiry and confirmation that cancellation is scheduled are pending from the owner.
+- **Trial end.**
+  - The owner's dashboard shows December 15. The exact time and timezone, and confirmation that cancellation at trial end is scheduled, are still pending from the owner.
+  - Collection stops at the persisted cutoff, 2026-12-14 12:00 UTC (`bdl_collect_state.cutoff_at` 1797249600000). A restart can only move this earlier.
+- **Post-trial.** Box scores, advanced statistics, team match statistics and events need trial-tier access.
+  - After the trial, only what the existing plan serves can be used live.
+  - `bball-drift-1` needs only final scores and is unaffected.
