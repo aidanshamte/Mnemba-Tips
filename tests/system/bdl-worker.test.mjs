@@ -47,6 +47,8 @@ test('due normalisation reserves time after collection, yields to the hourly run
     assert.equal(out.outcome, 'error'); assert.doesNotMatch(out.errors.join(), /pw@/, 'connection strings never logged');
     const v = await bdlOpsView(s, T0 + 4 * H);
     assert.equal(v.runs24h, 4); assert.deepEqual(v.outcomes, {success: 2, unfinished: 1, error: 1});
+    const before = await bdlOpsView(s, T0 + 2 * H + 1);
+    assert.equal(before.runs24h, 3, 'a pass that starts after the report time is not counted'); assert.equal(before.lastRun.outcome, 'unfinished');
     const line = opsLines(v).join(); assert.match(line, /4 passes in 24 h/); assert.match(line, /Failures: collection: boom/); assert.match(line, /database busy/);
   } finally { db.sqlite.close(); }
 });
@@ -60,6 +62,10 @@ test('after the cutoff: no collection, one final normalisation, then nothing to 
     f = fakes(); out = await runTrialWorker(s, {...f, startedAt: T0 + H, clock: () => T0 + H, pressure: async () => ({busy: false})});
     assert.equal(f.calls.normalize.length, 0); assert.match(out.skipped.join(), /no new evidence/);
   } finally { db.sqlite.close(); }
+});
+
+test('a worker-status failure is printed, not dropped', () => {
+  assert.match(opsLines({error: 'relation missing'}).join(), /status unavailable for this report \(relation missing\)/);
 });
 
 test('stale collection is flagged in the report line', () => {
