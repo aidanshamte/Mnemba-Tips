@@ -166,6 +166,9 @@ test('learning runs without visitors: hourly stage after results, live-worker ti
     w.set(w.now() + 3 * H); await final(w, 8, '2026-11-20T00:00:00Z', 15, 26, 2, 2);
     const t = await profileTick(w.service); assert.equal(t.state, 'success'); assert.equal(t.football.applied, 1); assert.ok(t.latency.medianMin >= 0, 'latency measured');
     const rep = await profileReport(w.store, 0); assert.equal(rep.football.updates, 2); assert.match(rep.numericUse, /Shadow only/);
+    // The public football model in the text is read from model_runtime at report time (no stale hard-coded name).
+    await w.store.run("INSERT INTO model_runtime(id,model_version,parameter_id,updated_at) VALUES('primary','sf1-pt2-1',NULL,?) ON CONFLICT(id) DO UPDATE SET model_version=excluded.model_version,updated_at=excluded.updated_at", Date.parse('2026-12-08T15:10:27Z'));
+    const rep2 = await profileReport(w.store, 0); assert.match(rep2.numericUse, /public model sf1-pt2-1 since 2026-12-08: home.draw.away from stat-features-1, goal markets from poisson-temporal-2/); assert.doesNotMatch(rep2.numericUse, /since 2026-12-03/);
     assert.equal(st.scope, 'full'); w.set(w.now() + H); await final(w, 9, '2026-11-20T01:00:00Z', 25, 15, 0, 3);
     const st2 = await teamProfilesStage(w.service); assert.equal(st2.scope, 'recent', 'hourly runs scan recent finals once caught up'); assert.equal(st2.football.applied, 1);
     // A corrected final is still found through the recent-window corrections query.
