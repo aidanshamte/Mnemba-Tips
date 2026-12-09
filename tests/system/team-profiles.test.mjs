@@ -176,3 +176,35 @@ test('learning runs without visitors: hourly stage after results, live-worker ti
     const st3 = await teamProfilesStage(w.service); assert.equal(st3.football.corrections, 1);
   } finally { w.sqlite.close(); }
 });
+
+test('processable-backlog gate: finals held for a missing regulation score are kept and counted apart, and do not block live learning', async () => {
+  const w = await world('2026-12-05T00:00:00Z');
+  try {
+    // 60 extra-time finals whose providers gave no regulation score (the 82 held in production were of this kind).
+    for (let i = 0; i < 60; i++) {
+      const f = normalizeFixture('api-football', apiFixture(5000 + i, 'AET', `2026-11-${String(1 + (i % 28)).padStart(2, '0')}T${String(10 + (i % 10)).padStart(2, '0')}:00:00Z`, 600 + i, 700 + i));
+      Object.assign(f, {homeScore: 2, awayScore: 1}); delete f.regulationScore; await w.service.saveFixtures([f]);
+      await w.store.run('UPDATE fixtures SET status=?,home_score=?,away_score=?,payload=?,updated_at=? WHERE id=?', 'AET', 2, 1, JSON.stringify(f), w.now(), f.id);
+    }
+    await final(w, 5999, '2026-12-04T12:00:00Z', 15, 25, 1, 0);
+    const st = await teamProfilesStage(w.service);
+    assert.equal(st.football.applied, 1, 'the processable final is learned');
+    assert.equal(st.football.conflicts, 60, 'every extra-time final without a regulation score is held');
+    assert.equal(st.backlog, 0); assert.equal(st.unresolved, 60, 'held finals reported separately, not dropped');
+    const state = (await w.store.cache('profiles:state')).data; assert.equal(state.caughtUp, true); assert.equal(state.unresolved, 60);
+    assert.equal(Number((await w.store.one("SELECT COUNT(*) n FROM profile_updates WHERE family='score'")).n), 1, 'no score invented for a held final');
+    const held = (await w.store.cache(`profiles:held:${(await w.store.one('SELECT COALESCE(i.canonical_id,f.id) mk FROM fixtures f LEFT JOIN fixture_identities i ON i.fixture_id=f.id WHERE f.status=?', 'AET')).mk}`))?.data;
+    assert.equal(held?.state, 'invalid'); assert.match(held.reason, /regulation score/);
+    // Live learning is open again for a fresh final.
+    w.set(w.now() + 3 * H); await final(w, 6000, '2026-12-05T00:00:00Z', 15, 26, 2, 2);
+    const t = await profileTick(w.service); assert.equal(t.state, 'success'); assert.equal(t.football.applied, 1);
+    // A processable final that has not been tried yet still counts as backlog.
+    await final(w, 6001, '2026-11-30T12:00:00Z', 27, 28, 0, 0);
+    const n = Number((await w.store.one(`SELECT COUNT(*) n FROM fixtures f LEFT JOIN fixture_identities i ON i.fixture_id=f.id WHERE f.status IN ('FT','FINISHED','AET','PEN') AND NOT EXISTS (SELECT 1 FROM profile_updates u WHERE u.sport='football' AND u.match_key=COALESCE(i.canonical_id,f.id) AND u.family='score') AND NOT EXISTS (SELECT 1 FROM football_cache h WHERE h.id='profiles:held:'||COALESCE(i.canonical_id,f.id) AND h.expires_at>?)`, w.now())).n);
+    assert.equal(n, 1, 'an untried final is not hidden by the held rule');
+    // When the held results expire unprocessed, they are counted again (the gate never forgets them).
+    w.set(w.now() + 8 * 24 * H);
+    const later = Number((await w.store.one(`SELECT COUNT(*) n FROM football_cache WHERE id LIKE 'profiles:held:%' AND expires_at>?`, w.now())).n);
+    assert.equal(later, 0, 'held markers expire, so the next full scan re-checks them');
+  } finally { w.sqlite.close(); }
+});
