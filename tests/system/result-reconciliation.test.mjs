@@ -61,6 +61,47 @@ test('a stale non-final observation never overwrites a confirmed final result; c
   } finally { w.sqlite.close(); }
 });
 
+for (const liveOnly of [true, false]) test(`rejected stale results cannot replace forecast evidence (liveOnly=${liveOnly})`, async () => {
+  const w = await world();
+  try {
+    w.at('2026-11-08T23:00:00Z');
+    const finished = normalizeFixture('api-football', apiFixture(4010, 'FT', KICKOFF));
+    await w.service.saveFixtures([finished], {liveOnly});
+    const claims = () => w.store.all("SELECT id,field,value_json,known_at FROM field_claims WHERE entity_id=? AND valid_to IS NULL ORDER BY field", finished.id);
+    const original = await claims();
+    w.at('2026-11-08T23:05:00Z');
+    await w.service.saveFixtures([{...finished, status: '2H', elapsed: 70, homeScore: 0, awayScore: 0}], {liveOnly});
+    assert.equal((await row(w.store, finished.id)).status, 'FT');
+    assert.deepEqual(await claims(), original, 'reject stale evidence as well as the stale scoreboard row');
+    const memo = await new ModelLab(w.service).captureMemo(w.store.now());
+    assert.equal(memo.history.find(f => f.id === finished.id)?.homeScore, finished.homeScore,
+      'the verified final remains available to the next forecast');
+
+    // Real final-score corrections still supersede the current claim and preserve its earlier version.
+    w.at('2026-11-08T23:10:00Z');
+    await w.service.saveFixtures([{...finished, homeScore: 0, awayScore: 1}], {liveOnly});
+    const current = JSON.parse((await claims()).find(c => c.field === 'fixture').value_json);
+    assert.equal(current.homeScore, 0);
+    assert.equal((await w.store.one("SELECT COUNT(*) n FROM field_claims WHERE entity_id=? AND field='fixture'", finished.id)).n, 2);
+  } finally { w.sqlite.close(); }
+});
+
+test('out-of-order live observations do not regress the evidence clock or prevent later score corrections', async () => {
+  const w = await world();
+  try {
+    w.at('2026-11-08T19:40:00Z');
+    const live = {...normalizeFixture('api-football', apiFixture(4011, '2H', KICKOFF)), elapsed: 65};
+    await w.service.saveFixtures([live], {liveOnly: true});
+    const current = async () => JSON.parse((await w.store.one("SELECT value_json FROM field_claims WHERE entity_id=? AND field='fixture' AND valid_to IS NULL", live.id)).value_json);
+    w.at('2026-11-08T19:41:00Z');
+    await w.service.saveFixtures([{...live, elapsed: 52, homeScore: 0}], {liveOnly: true});
+    assert.equal((await current()).elapsed, 65);
+    w.at('2026-11-08T19:42:00Z');
+    await w.service.saveFixtures([{...live, elapsed: 66, homeScore: 0}], {liveOnly: true});
+    assert.deepEqual([(await current()).elapsed, (await current()).homeScore], [66, 0], 'a newer lower score is a correction, not a stale observation');
+  } finally { w.sqlite.close(); }
+});
+
 test('the frozen pre-kickoff forecast is graded exactly once when the verified result arrives', async () => {
   const w = await world();
   try {

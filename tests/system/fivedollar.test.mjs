@@ -457,6 +457,33 @@ test('live tick: one batched request per interval, only changes published, final
   } finally { w.sqlite.close(); }
 });
 
+test('live finals use lightweight ingestion and grade the finished match without scanning the forecast archive', async () => {
+  const {fdfaLiveTick, LIVE_INTERVAL_MS} = await import('../../lib/football/fivedollar.mjs');
+  const w = await world({start: '2026-11-20T18:20:00Z'});
+  try {
+    w.setFixtures([raw(302, 'in_play', {status_code: '88'})]);
+    await fdfaLiveTick(w.service);
+    const f = JSON.parse((await w.store.one('SELECT payload FROM fixtures WHERE id=?', 'fivedollar:302')).payload);
+    await w.store.run('INSERT INTO analysis_forecasts(id,fixture_id,model_version,as_of,kickoff_at,max_known_at,training_allowed,payload,evidence_ids) VALUES(?,?,?,?,?,?,?,?,?)',
+      'live-final-forecast', f.id, 'test-model', f.startsAt - 60000, f.startsAt, f.startsAt - 60000, 1, JSON.stringify({probabilities: [0.6, 0.25, 0.15]}), '[]');
+    await w.store.run('INSERT INTO model_predictions(id,fixture_id,model_version,created_at,kickoff_at,label,payload) VALUES(?,?,?,?,?,?,?)',
+      'legacy-live-final', f.id, 'football-elo-poisson-1', f.startsAt - 60000, f.startsAt, 'Test', JSON.stringify({probabilities: [0.6, 0.25, 0.15]}));
+    const modes = [], reads = [], save = w.service.saveFixtures.bind(w.service), all = w.store.all.bind(w.store);
+    w.service.saveFixtures = (fixtures, options = {}) => { modes.push(options.liveOnly); return save(fixtures, options); };
+    w.store.all = (sql, ...args) => { if (/FROM analysis_forecasts p|FROM analysis_grade_audit a/.test(sql)) reads.push({sql, args}); return all(sql, ...args); };
+    w.advance(LIVE_INTERVAL_MS);
+    w.setFixtures([raw(302, 'finished', {goals: {home: 2, away: 1, half_home: 1, half_away: 0}})]);
+    const done = await fdfaLiveTick(w.service);
+    assert.equal(done.state, 'success');
+    assert.ok(modes.length && modes.every(v => v === true), 'a final must not trigger prediction recomputation or archive grading');
+    assert.equal(done.graded, 1, 'the pre-match forecast is still graded in this live tick');
+    assert.equal((await w.store.one('SELECT outcome FROM analysis_grades WHERE id=?', 'live-final-forecast')).outcome, 0);
+    assert.equal((await w.store.one('SELECT correct FROM prediction_results WHERE id=?', 'legacy-live-final')).correct, 1,
+      'legacy match-local grading remains intact');
+    assert.ok(reads.length >= 3 && reads.every(q => q.args.includes(f.id)), 'all forecast/audit reads are scoped to the finished match');
+  } finally { w.sqlite.close(); }
+});
+
 test('live tick makes no request when disabled, and a linked page reads the freshest live state', async () => {
   const {fdfaLiveTick} = await import('../../lib/football/fivedollar.mjs');
   const {liveSnapshot} = await import('../../lib/football/live.mjs');
