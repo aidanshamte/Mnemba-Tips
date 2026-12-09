@@ -36,3 +36,17 @@ test('late discovery: worker forecast equals the production model on the same ev
     assert.equal(await store.one('SELECT id FROM analysis_forecasts WHERE fixture_id=?', c.id) ?? null, null);
   } finally { sqlite.close(); }
 });
+
+test('late discovery: a batch of 20 matches first listed 3 minutes before kickoff is attempted in one tick (2026-12-08 19:42)', async () => {
+  const {store, sqlite} = database(); let now = Date.parse('2026-09-20T19:42:00Z'); store.now = () => now;
+  try {
+    await store.init(); const service = new IntelligenceService(store); await service.initialize();
+    await service.saveFixtures(Array.from({length: 40}, (_, i) => normalizeFixture('api-football', apiFixture(1200 + i, 'FT', `2026-09-${String(1 + (i % 18)).padStart(2, '0')}T12:00:00Z`))));
+    await new ModelLab(service).saveRatingSnapshot(now); delete service._ratingSnap;
+    await service.saveFixtures(Array.from({length: 20}, (_, i) => normalizeFixture('api-football', apiFixture(1400 + i, 'NS', '2026-09-20T19:45:00Z'))));
+    const r = await lateForecastTick(service);
+    assert.equal(r.due, 20, JSON.stringify(r)); assert.equal(r.captured + r.abstained + r.skipped + r.error, 20, 'every listed match attempted before kickoff');
+    const attempts = Number((await store.one("SELECT COUNT(*) n FROM analysis_processing WHERE batch_id='late-discovery'")).n);
+    assert.equal(attempts, 20, 'each attempt recorded with its outcome');
+  } finally { sqlite.close(); }
+});

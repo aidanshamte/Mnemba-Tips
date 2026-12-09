@@ -129,3 +129,17 @@ How to read these figures:
 - **Post-trial.** Box scores, advanced statistics, team match statistics and events need trial-tier access.
   - After the trial, only what the existing plan serves can be used live.
   - `bball-drift-1` needs only final scores and is unaffected.
+
+## Unattended operation (2026-12-09)
+
+Collection and normalisation run from the existing `mnemba-import` job's own hourly schedule (`scripts/azure/bdl-scheduled.mjs`),
+not from an operator's laptop. Each pass: collect (lease `bdl-collect`, persistent compute cap and cutoff, production keeps
+its per-minute slots) until 14 minutes before the pass ends when normalisation is due, else for the whole pass; then, every
+4 hours (and once after collection ends), normalise under lease `bdl-normalize`, unless the hourly forecasting run holds
+its lock or the database is busy. A pass that hits its deadline is recorded as unfinished. Every pass is logged in
+`bdl_ops_runs`; the daily report shows passes, last collection, last normalisation, queue age, skipped work and failures.
+
+Account status (read-only `GET /account/v1/subscriptions`, 2026-12-09): ALL-ACCESS trial `trialing`, trial end
+2026-12-15 06:16:32 UTC, `cancel_at_period_end` false. Every per-sport subscription (NBA included) is the free tier, so after
+the trial production keeps only teams and games, which is all it uses. The collection cutoff (2026-12-14 12:00 UTC) is
+before the trial end. Whether to cancel before conversion is the account owner's decision.
