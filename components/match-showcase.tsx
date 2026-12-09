@@ -13,7 +13,7 @@ import {BannerArt, artCredit, type Sport} from './sport-banner';
 type Side = {id?: string; name: string; abbreviation?: string};
 export type Slide = {key: string; sport: Sport; id: string; href: string; phase: 'upcoming' | 'live' | 'finished'; status?: string; elapsed?: number | null; period?: number | null; clock?: string | null; overtime?: number;
   competition: {id?: string; name: string}; home: Side; away: Side; startsAt: number; kickoffPrecision?: string; homeScore: number | null; awayScore: number | null; observedAt?: number | null;
-  pick: {label: string; probability: number; strength: 'preference' | 'lean'; qualified: boolean; early: boolean; result: string | null} | null; noPick: {title: string; reason: string | null} | null};
+  pick: {label: string; probability: number; strength: 'preference' | 'lean' | 'most-likely'; qualified: boolean; early: boolean; result: string | null} | null; noPick: {title: string; reason: string | null} | null};
 
 const PAUSE_KEY = 'mnemba-showcase-paused', DELAYED_MS = 5 * 60000;
 const readPaused = () => { try { return sessionStorage.getItem(PAUSE_KEY) === '1'; } catch { return false; } };

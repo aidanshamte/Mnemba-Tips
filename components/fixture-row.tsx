@@ -10,7 +10,7 @@ import LocalTime from './local-time';
 import {StatusTag,matchStatusKind} from './mt-ui';
 type Side={id?:string;name?:string};
 type AnalysisState={state:'full'|'provisional'|'waiting';label:string;reason?:string;main?:{outcome:string;probability:number}|null};
-type Card={duplicateOf?:string;status:'analysed'|'missing'|'unconfirmed'|'awaiting'|'none'|'duplicate';kind?:string;pick?:{label:string;probability:number;strength:'preference'|'lean'}|null;qualified?:boolean;validation?:string|null;reasons?:string[];limitation?:string|null;result?:string|null;reason?:string;early?:boolean};
+type Card={duplicateOf?:string;status:'analysed'|'missing'|'unconfirmed'|'awaiting'|'none'|'duplicate';kind?:string;pick?:{label:string;probability:number;strength:'preference'|'lean'|'most-likely'}|null;qualified?:boolean;validation?:string|null;reasons?:string[];limitation?:string|null;result?:string|null;reason?:string;early?:boolean};
 type Fixture={card?:Card|null;elapsed?:number|null;id:string;status?:string;kickoffPrecision?:string;startsAt:number;homeScore?:number|null;awayScore?:number|null;home?:Side;away?:Side;competition?:{id?:string;name:string};competitionCanonical?:string;competitionName?:string;liveLabel?:string;analysisState?:AnalysisState};
 
 const STATUS_LABEL:Record<string,string>={missing:'Not enough data',unconfirmed:'Time unconfirmed',awaiting:'Awaiting analysis',none:'No pre-match forecast',duplicate:'Possible duplicate listing'};
