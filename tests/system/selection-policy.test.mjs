@@ -117,7 +117,7 @@ test('policy resolver: inert without a decision; applies only to forecasts saved
     assert.equal((await loadSelectionPolicy(store)).at(NOW), null, 'no decision row: previous policy everywhere');
     await recordSelectionDecision(store, 'activated', 1000, 'test'); await recordSelectionDecision(store, 'deactivated', 2000, 'test'); await recordSelectionDecision(store, 'activated', 3000, 'test');
     const p = await loadSelectionPolicy(store);
-    assert.equal(p.at(999), null); assert.equal(p.at(1500).football, SELECTION_POLICY.football); assert.equal(p.at(2500), null); assert.equal(p.at(3000).activatedAt, 3000);
+    assert.equal(p.at(999), null); assert.equal(p.at(1500).football, SELECTION_POLICY.football); assert.equal(p.at(2500), null); assert.equal(p.at(3000).activatedAt.football, 3000);
     await assert.rejects(recordSelectionDecision(store, 'promoted', 4000));
   } finally { sqlite.close(); }
 });
@@ -205,4 +205,39 @@ test('cards and reports: an unreadable policy shows no selection (no lean fallba
     const cached = (await matchCards(store, fs, opts)).get(fs[0].id);
     assert.deepEqual(cached.pick, ok.pick, 'same store, forecast covered by the last snapshot: recorded selection preserved');
   } finally { sqlite.close(); }
+});
+
+// ---- Independent activation per sport; full precision; display never shows an uncertain chance as certain ----
+test('football and basketball are activated and rolled back independently', async () => {
+  const {store, sqlite} = database(); store.now = () => NOW;
+  try {
+    await store.init();
+    await recordSelectionDecision(store, 'activated', 1000, 'football only', 'football');
+    let p = await loadSelectionPolicy(store);
+    assert.equal(p.at(1500).football, SELECTION_POLICY.football); assert.equal(p.at(1500).basketball, null, 'basketball unaffected');
+    await recordSelectionDecision(store, 'activated', 2000, 'basketball', 'basketball');
+    await recordSelectionDecision(store, 'deactivated', 3000, 'basketball rollback', 'basketball');
+    p = await loadSelectionPolicy(store);
+    assert.deepEqual([p.at(2500).football, p.at(2500).basketball], [SELECTION_POLICY.football, SELECTION_POLICY.basketball]);
+    assert.equal(p.at(3500).basketball, null, 'basketball rolled back'); assert.equal(p.at(3500).football, SELECTION_POLICY.football, 'football still active');
+    assert.equal(p.at(3500).activatedAt.football, 1000);
+    await assert.rejects(recordSelectionDecision(store, 'activated', 4000, 'x', 'tennis'));
+  } finally { sqlite.close(); }
+});
+
+test('full precision through ranking, cards and basketball markets; display never reads 100% or 0% for an uncertain chance', async () => {
+  const {formatChance, strengthLabels} = await import('../../lib/chance.mjs');
+  const {priceMarket} = await import('../../lib/football/market-registry.mjs'), {scoreDistribution} = await import('../../lib/football/temporal.mjs');
+  const a = forecast([2.09, 0.15], [0.705, 0.201, 0.094]), top = rankFootball(a)[0];
+  assert.ok(top.probabilities.win < 1 && top.probabilities.win > 0.9999, `unrounded: ${top.probabilities.win}`);
+  assert.equal(top.probabilities.win, priceMarket(scoreDistribution(2.09, 0.15), top).win, 'the model value itself');
+  assert.equal(formatChance(top.probabilities.win), '>99%'); assert.equal(formatChance(top.probabilities.win, 1), '>99.9%');
+  assert.equal(formatChance(0.996), '>99%'); assert.equal(formatChance(0.994), '99%'); assert.equal(formatChance(1), '100%');
+  assert.equal(formatChance(0.00001), '<1%'); assert.equal(formatChance(0), '0%'); assert.equal(formatChance(0.5, 1), '50.0%'); assert.equal(formatChance(null), '–');
+  const d = decideRecommendation(f, a, NOW, always); assert.doesNotMatch(d.reason, /100\.0%/);
+  const items = basketballMarkets({winner: {home: 0.6123456789}, total: {expected: 224}, margin: {expected: 3}}, {totalSd: 18, marginSd: 12, teamSd: 11}, {total: 223.5}, {home: 'A', away: 'B'});
+  assert.equal(items.find(m => m.key === 'winner' && m.selection === 'home').probability, 0.6123456789, 'basketball stored unrounded');
+  assert.deepEqual(strengthLabels('most-likely'), {kicker: 'Most likely selection', badge: 'Not validated'});
+  assert.deepEqual(strengthLabels('preference'), {kicker: 'Model preference', badge: 'Not yet validated'});
+  assert.equal(strengthLabels('lean').badge, 'Lean only'); assert.equal(strengthLabels('most-likely', true).badge, 'Qualifying pick');
 });

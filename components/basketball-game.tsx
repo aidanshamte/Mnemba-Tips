@@ -6,9 +6,10 @@ import LocalTime from './local-time';
 import {StatePanel} from './mt-ui';
 import PreMatchIntel from './pre-match-intel';
 import AiExplanation from './ai-explanation';
+import {formatChance} from '@/lib/chance.mjs';
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- API payload
-const pct = (p?: number) => p == null ? '–' : `${Math.round(p * 100)}%`;
+const pct = (p?: number) => formatChance(p);
 
 export default function BasketballGame({id}: {id: string}) {
   const [d, setD] = useState<Row | null>(null), [error, setError] = useState('');

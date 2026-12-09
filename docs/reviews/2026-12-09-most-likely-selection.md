@@ -236,3 +236,22 @@ Seventeen matches is far too few to conclude anything. The two misses are listed
 - **Before activation:** revert.
 - **After activation:** `node scripts/azure/selection-policy.mjs deactivate --confirm "<note>"`. Forecasts saved in the window keep the selection they were shown with.
 - The CI change can be reverted independently.
+
+## 9. Release addendum (owner authorised release and activation, 9 Dec 2026)
+
+**Precision**
+- Probabilities are ranked, stored and served at full precision.
+- Removed rounding: selection ranking, card picks, cached analysis states, basketball market items and the list rank key.
+- Every display goes through `lib/chance.mjs` `formatChance`: an estimate below 1 never reads "100%" (shown as ">99%" or ">99.9%"), and one above 0 never reads "0%".
+- Whole-percent displays previously showed 0.995–0.999 as "100%".
+
+**Labels**
+- One `strengthLabels` helper covers cards, carousel, basketball cards and reports: "Most likely selection · Not validated".
+- Previously a most-likely pick fell through to "Lean only", and a basketball possible selection read "Model preference".
+
+**Independent activation per sport**
+- Each decision row names one sport, and each sport has its own activation and rollback history.
+- Commands:
+  - `scripts/azure/selection-policy.mjs activate --sport football --confirm "<note>"`
+  - `scripts/azure/selection-policy.mjs activate --sport basketball --confirm "<note>"`
+  - the same with `deactivate` to roll back one sport.

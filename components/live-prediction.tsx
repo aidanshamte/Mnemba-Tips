@@ -1,9 +1,10 @@
 'use client';
 // Compact in-play card (lib/football/inplay.mjs). Shows only unresolved options; pauses on stale or conflicting data.
 import LocalTime from './local-time';
+import {formatChance} from '@/lib/chance.mjs';
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- server payload
-const pct = (p?: number) => p == null ? '–' : `${Math.round(p * 100)}%`;
+const pct = (p?: number) => formatChance(p);
 const minute = (i: Row) => i?.status === 'HT' ? 'Half-time' : i?.elapsed != null ? `${i.elapsed}′` : '';
 
 function Markets({m, home, away}: {m: Row; home: string; away: string}) {

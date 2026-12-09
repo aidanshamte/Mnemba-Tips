@@ -8,6 +8,7 @@ import {orderByCompetition} from '@/lib/football/featured-competitions.mjs';
 import {IdentityBadge,CompetitionIdentity} from './football-identity';
 import LocalTime from './local-time';
 import {StatusTag,matchStatusKind} from './mt-ui';
+import {formatChance,strengthLabels} from '@/lib/chance.mjs';
 type Side={id?:string;name?:string};
 type AnalysisState={state:'full'|'provisional'|'waiting';label:string;reason?:string;main?:{outcome:string;probability:number}|null};
 type Card={duplicateOf?:string;status:'analysed'|'missing'|'unconfirmed'|'awaiting'|'none'|'duplicate';kind?:string;pick?:{label:string;probability:number;strength:'preference'|'lean'|'most-likely'}|null;qualified?:boolean;validation?:string|null;reasons?:string[];limitation?:string|null;result?:string|null;reason?:string;early?:boolean};
@@ -18,11 +19,11 @@ const STATUS_LABEL:Record<string,string>={missing:'Not enough data',unconfirmed:
  *  Reasons (Elo difference, recent scoring) and the qualification/retrospective text stay on the match page only. */
 export function CardLine({c,started}:{c?:Card|null;started:boolean}){
  if(!c)return null;
- if(c.status==='analysed'&&c.pick){const pct=Math.round(c.pick.probability*100),pref=c.pick.strength==='preference';
+ if(c.status==='analysed'&&c.pick){const pct=formatChance(c.pick.probability),pref=c.pick.strength==='preference',lab=strengthLabels(c.pick.strength,c.qualified);
   return <span className="mt-fixture-card" data-card="analysed">
-   <span className="mt-card-pick"><span className="mt-card-kicker">{started?'Pre-match · ':''}{pref?'Model preference':'Most likely'}</span><strong className="mt-card-label">{c.pick.label}</strong><span className="mt-card-pct">{pct}%</span>
+   <span className="mt-card-pick"><span className="mt-card-kicker">{started?'Pre-match · ':''}{lab.kicker}</span><strong className="mt-card-label">{c.pick.label}</strong><span className="mt-card-pct">{pct}</span>
     {c.result&&<span className={`mt-card-result mt-card-${c.result}`}>{c.result==='won'?'Correct':c.result==='lost'?'Missed':c.result==='push'?'Push':'Void'}</span>}
-    <span className={`mt-card-badge${c.qualified?' is-qualified':''}`}>{c.qualified?'Qualifying pick':pref?'Not yet validated':'Lean only'}{c.early?' · early':''}</span></span>
+    <span className={`mt-card-badge${c.qualified?' is-qualified':''}`}>{lab.badge}{c.early?' · early':''}</span></span>
    {!(pref&&!c.qualified)&&c.limitation&&<span className="mt-card-limit">{c.limitation}</span>}
   </span>;}
  return <span className={`mt-fixture-card mt-card-${c.status}`} data-card={c.status}><span className="mt-card-kicker">{STATUS_LABEL[c.status]??'Status'}</span><span className="mt-card-limit">{c.reason}</span></span>;
