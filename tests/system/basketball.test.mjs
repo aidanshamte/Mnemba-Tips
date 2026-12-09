@@ -125,6 +125,28 @@ test('stage: sync through the provider, immutable pre-game predictions, idempote
   } finally { w.sqlite.close(); }
 });
 
+test('SYNTHETIC: an unreadable selection-policy record means no production prediction (retried), never one frozen under an assumed policy', async () => {
+  const history = seasons();
+  const fetcher = async url => { const u = new URL(url);
+    if (u.pathname.endsWith('/teams')) return Response.json({data: T});
+    if (u.searchParams.get('seasons[]')) return Response.json({data: [], meta: {}});
+    return Response.json({data: [bdl(9001, '2026-11-28T00:30:00Z', 1, 4, null, null, {season: 2026}), bdl(9002, '2026-11-26T00:30:00Z', 2, 3, 104, 99, {season: 2026})], meta: {}}); };
+  const w = await world({BALLDONTLIE_API_KEY: 'bdl-test-key'}, fetcher);
+  let broken = true; const all = w.store.all.bind(w.store);
+  w.store.all = (sql, ...a) => broken && /model_release_decisions/.test(sql) ? Promise.reject(Error('connection reset')) : all(sql, ...a);
+  try {
+    for (const g of history) await w.store.upsert('basketball_games', {id: g.id, provider: 'balldontlie', external_id: g.id, league: 'NBA', season: g.season, starts_at: g.startsAt, status: g.status, period: 4, home_team_id: g.home.id, away_team_id: g.away.id, home_score: g.homeScore, away_score: g.awayScore, postseason: 0, payload: JSON.stringify(g), updated_at: 0});
+    const r = await basketballStage(w.service);
+    assert.equal(r.outcome, 'degraded'); assert.match(r.selectionPolicyError, /could not be read/); assert.equal(r.predictions, 0);
+    assert.equal((await w.store.all("SELECT id FROM basketball_predictions WHERE model_version='bball-elo-2'")).length, 0, 'nothing frozen under an assumed policy');
+    broken = false;
+    const r2 = await basketballStage(w.service);
+    assert.equal(r2.outcome, 'success'); assert.equal(r2.predictions, 1, 'retried on the next run');
+    const p = JSON.parse((await w.store.one("SELECT payload FROM basketball_predictions WHERE model_version='bball-elo-2'")).payload);
+    if (p.selection) assert.equal(p.selection.rule, 'bball-selection-2', 'no activation recorded: previous rule, read from the record');
+  } finally { w.sqlite.close(); }
+});
+
 test('without a key nothing is requested and the page states it honestly; the public page uses no demo data', async () => {
   let calls = 0; const w = await world({}, async () => { calls++; return Response.json({}); });
   try {

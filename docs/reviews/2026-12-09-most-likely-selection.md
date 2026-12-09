@@ -1,204 +1,238 @@
-# Most likely selection per game: policy `most-likely-1`, evaluation and activation plan
+# Most likely selection per game: policy `most-likely-1`, corrected evaluation
 
-Date: 9 December 2026. Branch `feat/most-likely-selection`, stacked on `fix/live-integrity` (PR #138). Production revision `r-98199543d748`.
+Date: 9 December 2026, revised 17:30 UTC. Branch `feat/most-likely-selection` (PR #139).
 
-Status: review-only. Nothing here is deployed or activated. No production record was changed. Production reads were `SELECT` statements run through the existing import job (0.25 vCPU / 0.5 GiB). Each session set `default_transaction_read_only = on`, and the setting was confirmed as `on` in the output.
+Status: review-only. **Not activated**: production has no `selection-policy` decision row (read today). No production record was changed. Production reads were `SELECT` statements run through the existing import job (0.25 vCPU / 0.5 GiB). Each session ran with `default_transaction_read_only = on`, and the output confirmed it was `on`.
 
 Evidence levels:
-- **Synthetic**: constructed forecasts and scores in tests.
-- **PostgreSQL 18**: isolated cluster, run as the application role. Production runs **PostgreSQL 17.11**; see §8.
-- **Production (read)**: stored production records, read-only.
-- **Not shown**: inconclusive or blocked.
+- **Synthetic**: constructed forecasts, scores and database failures in tests.
+- **PostgreSQL 17 (CI)**: production's major version, in a disposable service container in the existing GitHub Actions gate, run as the application role.
+- **Historical replay (Production, read)**: the policy applied to stored pre-kickoff forecasts and settled on stored finals.
+- **Prospective**: selections shown after an activation. **There are none**; nothing has been activated.
+
+## 0. What changed since the first draft of this PR
+
+| First draft | Now |
+|---|---|
+| Team goal lines of 2+ and Asian handicaps of one goal+ were kept out of the ranking ("extreme lines"); basketball ±7.5 spreads too | **Removed.** Every line the models price and the registry settles is a candidate. The rule is the same for every line, and Over 0.5 remains eligible. |
+| `loadSelectionPolicy` read a database error as "no activation" (`.catch(() => [])`) | **Fixed.** A failed lookup is an error (`SelectionPolicyUnavailable`), and nothing is selected under an assumed policy (§4). |
+| "Profile updates: median 37 h after kickoff, 53% over 24 h" | **Corrected.** That figure was dominated by the launch catch-up: 808 finals from 25 Nov–1 Dec were applied together on 2 Dec at 17:00. Fresh finals since 2 Dec are applied within a median of 0.1–0.4 h (§6). |
+| PostgreSQL verified on 18 only | **PostgreSQL 17** (production's major version) now runs in CI on every PR (§7). |
 
 ## 1. Restrictions changed
 
-| Old restriction (`matchday-preference-2`, `bball-selection-2`) | `most-likely-1` / `bball-most-likely-1` |
+| Old (`matchday-preference-2`, `bball-selection-2`) | `most-likely-1` / `bball-most-likely-1` |
 |---|---|
 | Options kept only between 60% and 85% | No probability band. Probabilities are never clamped or rescaled. |
-| Candidates limited to 1X2, double chance, BTTS and match totals 1.5 / 2.5 / 3.5. No 0.5 lines. | Every supported, settleable pre-match option: 83 per match (§2). This includes match and team over/under 0.5. |
-| Ranked by distance above a fixed neutral distribution (1.4 v 1.1 goals) | Ranked by the option's own chance of winning. A refund (push) or half result is never counted as a win. Ties go to the lower refund chance, then registry order. |
-| Cards fell back to the most likely 1X2 outcome, labelled a lean | No fallback. The top-ranked option is shown with its actual chance, labelled "Most likely selection · not validated". The next five options are listed in match details. |
-| Fewer than 8 earlier matches, more than 90 days' rest, or a women's/youth competition: no pick | Same facts are shown as stated limitations; the estimate is no longer hidden. |
-| Basketball: probability ≥ 60% and ≥ 5 points above base rate, behind a policy gate | Most likely among the stored items (winner incl. OT, total, team totals, spreads ±3.5) |
+| Candidates: 1X2, double chance, BTTS, match totals 1.5 / 2.5 / 3.5 | **All 107 priced, settleable options**: the full market registry plus match and team over/under 0.5 |
+| Ranked by distance above a fixed neutral distribution (1.4 v 1.1 goals) | Ranked by the option's own chance of winning. A refund or half result is never a win. Ties go to the lower refund chance, then registry order. |
+| Cards fell back to the 1X2 favourite, labelled a lean | No fallback. The top option is shown with its chance, labelled "Most likely selection · not validated". The next five are listed in match details. |
+| Fewer than 8 earlier matches, more than 90 days' rest, women/youth: no pick | Shown as stated limitations |
+| Basketball: ≥ 60% and ≥ 5 points above base rate, behind a gate | Most likely among all stored items: winner incl. OT, total, team totals, spreads ±3.5 / ±7.5 |
 
-Two line families stay in match details but are not candidates. Measured on 1,500 stored forecasts, a pure ranking turns them into near-certainties unrelated to the game:
-- **Team total lines of 2 or more:** team under 3.5 would be chosen in 87% of matches, at a median 97%.
-- **Asian handicaps of one goal or more.**
+## 2. Availability: genuine limitations only
 
-Basketball spreads of ±7.5 are excluded for the same reason: the old `bball-selection-1` chose "home +7.5" in 107 of 156 games. No line was added to manufacture certainty. The 0.5 lines are standard, settleable lines that were previously excluded.
+| Market | Status | Limitation kind | Reason |
+|---|---|---|---|
+| Result, double chance, draw no bet | Candidate | | DNB ranked by its unconditional win chance; refund shown separately |
+| Match and team goals 0.5, 1.5, 2, 2.25, 2.5, 2.75, 3.5 | Candidate | | Regulation time; whole and quarter lines push or half-settle |
+| Asian handicap −1.5…+1.5; −1 three-way handicap | Candidate | | Whole and quarter lines push or half-settle |
+| BTTS, clean sheet, win to nil, odd/even, exact goals 0–5, 2–3 goals, winning margin 1–3, correct score 0–3, result + BTTS, result + over 2.5 | Candidate | | |
+| Half-time / second-half markets | Unavailable | Model | No validated period model or per-half settlement history |
+| Corners | Unavailable | Model | Count model in shadow only, not validated |
+| Cards | Unavailable | Data | Card definition unverified (second yellows, straight reds, bench cards) |
+| Extra time, penalties, player markets | Unavailable | Model | No model, no settlement history |
+| Lines beyond the priced ladder (goals 4.5+, handicap beyond 1.5) | Unavailable | Model | Not priced by current models; never invented |
+| Basketball winner, total, team totals, spreads ±3.5 / ±7.5 | Candidate | | Integer lines push |
+| Basketball quarter / half markets, player props | Unavailable | Model | No validated period settlement |
+| Basketball games predicted before 3 Dec 06:03 UTC | Unavailable | Data | No market items were stored; the winner estimate is shown |
 
-## 2. Availability by market category
+No market is withheld as a product preference. The tables live in `lib/football/selection-policy.mjs`, and a test enforces that every unavailable row carries a `model` or `data` reason.
 
-| Market | Status | Reason |
-|---|---|---|
-| Match result, double chance, draw no bet | Candidate | DNB is ranked by its unconditional win chance; its refund chance is shown separately |
-| Match goals 0.5, 1.5, 2, 2.25, 2.5, 2.75, 3.5 | Candidate | Settled on regulation time. Whole and quarter lines can push or half-settle. |
-| Team goals 0.5 and 1.5 | Candidate | |
-| Team goals 2 and above | Details only | Near-certain unders (measured above) |
-| BTTS, clean sheet, win to nil, odd/even, exact goals, goal range, winning margin, correct score, result + BTTS, result + over 2.5, Asian handicap within one goal, −1 three-way handicap | Candidate | |
-| Asian handicap of one goal or more | Details only | Extreme line |
-| Half-time and second-half markets | Unavailable | No validated period model or per-half settlement history |
-| Corners | Unavailable | Provisional count model in shadow only |
-| Cards | Unavailable | Card definition unverified (second yellows, straight reds, bench cards); estimates withheld (register #14, #18) |
-| Extra time, penalties, player markets | Unavailable | No model or settlement history |
-| Basketball winner (incl. OT); total and team totals | Candidate | |
-| Basketball spreads ±3.5 / ±7.5 | Candidate / details only | Extreme line |
-| Basketball quarter, half and player markets | Unavailable | No validated period settlement |
-
-These tables are `FOOTBALL_AVAILABILITY` and `BASKETBALL_AVAILABILITY` in `lib/football/selection-policy.mjs`.
-
-## 3. Before and after on the same matches (Production, read)
+## 3. Same-cohort comparison: historical replay
 
 **Population**
-- 1,872 canonical football matches with a pre-kickoff forecast, kicked off up to 9 December 05:48 UTC.
-- One forecast per match: the latest pre-kickoff one, in public-model order (`sf1-pt2-1`, then `poisson-temporal-2`, then `poisson-temporal-1`).
-- The resulting mix is 1,209 `poisson-temporal-1`, 628 `poisson-temporal-2` and 35 `sf1-pt2-1` forecasts.
-- Both selectors read the same forecast. Both are settled by the production rule `football-settlement-2` (regulation score).
-- Outcomes are identical for each selector: 59 pending, 6 void, 0 push, 0 unresolved.
+- 1,892 canonical football matches, each with a stored pre-kickoff forecast; 1,824 decided.
+- Outcomes: 59 pending, 6 void, 3 unresolved, 0 push.
+- Every selector reads the same forecast: the latest pre-kickoff one, in public-model order.
+- The forecast mix is 1,209 `poisson-temporal-1`, about 640 `poisson-temporal-2` and about 40 `sf1-pt2-1`.
+- Settlement is `football-settlement-2` (regulation score).
 
-| Selector | Decisive | Correct | Hit rate (95% Wilson) | Mean stated chance | Most frequent selection |
-|---|---|---|---|---|---|
-| Old, as shown (preference + lean fallback) | 1,807 | 1,166 | **64.5%** (62.3–66.7) | 68.8% | Away or draw 441, Over 2.5 418 |
-| Old, preferences only | 1,651 | 1,092 | 66.1% (63.8–68.4) | 70.6% | |
-| Old, leans only | 156 | 74 | 47.4% (39.8–55.2) | 49.8% | 1X2 favourite |
-| **`most-likely-1`** | 1,807 | 1,682 | **93.1%** (91.8–94.2) | 94.3% | **Over 0.5 goals in 1,825 of 1,872 (97.5%)**, median 94.5% |
-| Variant: no 0.5 lines (comparison only) | 1,807 | 1,419 | 78.5% (76.6–80.4) | 82.3% | Over 1.5 in 1,043, home or draw 322, under 3.5 246 |
+| Selector | Correct / decisive | Hit rate (95% Wilson) | Mean stated | Selections |
+|---|---|---|---|---|
+| Old, as shown (preference + lean) | 1,178 / 1,824 | **64.6%** (62.4–66.7) | 68.8% | Away or draw 446, Over 2.5 419, home win 347, Over 1.5 244 … |
+| Old, preferences only | 1,104 / 1,667 | 66.2% (63.9–68.5) | 70.6% | |
+| **`most-likely-1`, corrected** | 1,767 / 1,824 | **96.9%** (96.0–97.6) | 97.4% | **Away team under 3.5: 865 (97.6% hit); Over 0.5: 540 (95.8%); home team under 3.5: 487 (96.8%)** |
+| First draft, with exclusions (reference only) | 1,699 / 1,824 | 93.2% (91.9–94.2) | 94.3% | Over 0.5: 1,844 |
 
-**What this means**
-- **The hit rate rises because the selected events are easier, not because any prediction improved.** Under `most-likely-1`, the most likely supported outcome is "at least one goal" in 97.5% of matches. That is the honest result of the requested rule.
-- **The two selectors never chose the same option** (0 of 1,872). Paired on 1,807 matches, only the new selection was correct in 570 and only the old one in 54.
-- **The new card would show Over 0.5 in almost every match.** That gives little information to tell games apart. Forcing variety would contradict the brief, so the choice of rule is the owner's (§7).
-- **The variant without 0.5 lines is overconfident.** Its 90–95% bin hit 82.2% against 91.8% stated (n = 135).
+**Reading the corrected result**
+- **It picks the most likely option, and the most likely option is nearly always a "nothing much happens" outcome.**
+  - Every match is a team scoring at most 3, or at least one goal.
+  - Median stated chance: 97.4%.
+  - Over 0.5 wins the ranking only where its chance is higher than both team-under-3.5 lines, which happens in 540 matches. Nothing is forced either way.
+- **The hit rate rises because the selected events are easier, not because any prediction improved.** The old and new selections never coincide. On the paired decisive matches, only the new selection was right in 598 and only the old one in 9.
 
-**Calibration of the selected chance (decisive matches)**
+**Calibration of the selected chance (decisive)**
 
-| Stated band | Old as shown: n, hit vs stated | `most-likely-1`: n, hit vs stated |
+| Band | Old as shown: n, hit vs stated | Corrected `most-likely-1`: n, hit vs stated |
 |---|---|---|
-| < 50% | 104, 43.3% vs 43.6% | — |
-| 60–65% | 460, 57.8% vs 62.2% | — |
-| 65–70% | 351, 60.1% vs 67.3% | — |
-| 70–75% | 317, 66.9% vs 72.6% | — |
-| 75–80% | 416, 74.8% vs 77.6% | — |
+| 60–65% | 463, 57.7% vs 62.2% | — |
+| 65–70% | 354, 60.5% vs 67.3% | — |
+| 70–75% | 320, 67.2% vs 72.6% | — |
+| 75–80% | 423, 74.7% vs 77.6% | — |
 | 80–85% | 130, 78.5% vs 81.4% | — |
-| 85–90% | — | 120, 85.8% vs 88.3% |
-| 90–95% | — | 931, 92.2% vs 93.2% |
-| 95%+ | — | 756, 95.4% vs 96.5% |
+| 90–95% | — | 59, 91.5% vs 94.7% |
+| 95%+ | — | 1,765, 97.1% vs 97.5% |
 
-- **Old rule:** overconfident by 3 to 7 points in every band from 60% upward.
-- **`most-likely-1`:** overconfident by about 1 to 2.5 points, but it separates its bands (85.8% → 92.2% → 95.4%).
-- **Brier and log loss:** these were computed on the selected outcome. Old: 0.223 and 0.638. New: 0.064 and 0.249. They are not a skill comparison, because the two selectors predict different events.
+- **Old rule:** overconfident by 3–7 points.
+- **Corrected rule:** overconfident by 0.4 points in its main band and 3.2 points in the 90–95% band (n = 59).
 
-**By period** (the policy has no fitted parameters)
+**Brier and log loss of the selected outcome**
+- Old: 0.223 and 0.637. New: 0.030 and 0.138.
+- These are not a skill comparison, because the selectors predict different events.
 
-| Period | `most-likely-1` | Old as shown |
-|---|---|---|
-| Before 5 Dec | 93.2% (1,269) | 64.0% |
-| 5–9 Dec, previously inspected | 92.8% (538) | 65.8% |
-| After 9 Dec 07:00 UTC (untouched) | 0 settled matches | — |
+**By period** (historical replay; the policy has no fitted parameters)
 
-So **no untouched evaluation exists yet.** The extreme-line exclusion was chosen by looking at stored forecasts only, not at results.
+| Kickoff | Decisive | Old as shown | Corrected `most-likely-1` |
+|---|---|---|---|
+| Before 5 Dec | 1,269 | 64.0% | 96.6% |
+| 5–9 Dec (previously inspected) | 538 | 65.8% | 97.8% |
+| After 9 Dec 07:00 UTC | 17 | 70.6% (12) | **88.2% (15), stated 97.6%** |
 
-**By competition:** largest by decisive count. Each cell is new hit rate / old hit rate; n is the same for both.
+Seventeen matches is far too few to conclude anything. The two misses are listed in §5.
+
+**By competition, largest by decisive count** (new / old)
 
 | Competition | Decisive | New / old |
 |---|---|---|
-| Bundesliga | 73 | 93.2% / 61.6% |
-| 2. Bundesliga | 72 | 90.3% / 61.1% |
+| Bundesliga | 73 | 97.3% / 61.6% |
+| 2. Bundesliga | 72 | 93.1% / 61.1% |
 | Championship | 39 | 94.9% / 56.4% |
-| Serie B | 37 | 100% / 70.3% |
-| UEFA Champions League | 27 | 96.3% / 40.7% |
-| Segunda | 28 | 82.1% / 67.9% |
+| Serie B | 37 | 97.3% / 70.3% |
+| Bolivia Primera | 31 | 96.8% / 67.7% |
+| AFC Champions League Elite | 31 | 100% / 54.8% |
 
-All competition samples are small. None has its own qualification.
+**Prospective performance: none.** No activation is recorded, so no selection has been shown under this policy. Nothing in this section is a prospective result.
 
-**Market of the new selection**
-- Over 0.5: 1,825 selections, 93.3% correct.
-- Under 3.5: 23 selections, 90.5% correct.
-- Away under 1.5: 10, 77.8%. Home under 1.5: 7, 83.3%.
-- Home or draw: 6, 75%. Away or draw: 1, 100%.
+### Basketball (historical replay)
 
-### Basketball (Production, read)
+- **Population:** 72 finished NBA games with a pre-start `bball-elo-2` prediction. Stored market items exist only for the 20 games predicted since 3 Dec 06:03 UTC.
+- **Corrected rule:**
+  - picks home +7.5 in 16 games and away +7.5 in 4;
+  - 13 of 20 correct, 65% (43.3–81.9);
+  - stated 81.6%, so overconfident by about 17 points, on a tiny sample.
+- **Old lean** on the same 20 games: 11 correct.
+- **Conclusion: inconclusive.** The overconfidence is a warning sign for the spread SD, not a result.
 
-- **Population:** 72 finished NBA games with a pre-start `bball-elo-2` prediction. None went to overtime.
-- **Old selections:** `bball-selection-2` never qualified a pick (0 of 72), because its policy gate did not pass. Every shown estimate was the winner lean: 41 of 72 correct, 56.9% (45.4–67.7).
-- **Stored market items** exist only for 20 games, those predicted since 3 December 06:03 UTC.
-- **Paired on those 20 games:** old lean 11 correct, `bball-most-likely-1` 14 correct (70%, 48.1–85.5). The new selection was home +3.5 in 13 games, away +3.5 in 4, and a total in 3.
-- **Conclusion: not shown** (sample too small). For games without stored items, the card keeps the winner estimate and states that no market comparison is available.
+## 4. A failed policy lookup can no longer change a selection
 
-## 4. Did any model improve?
+- **`loadSelectionPolicy`** no longer swallows errors.
+  - On success it stores a snapshot for that store.
+  - On a database error it uses the last snapshot, and only for times at least 5 minutes before that snapshot was read. Decisions are append-only, so a row committed just after a read could carry an earlier timestamp; the margin covers that.
+  - For any other time it throws `SelectionPolicyUnavailable`. With no snapshot, the load itself throws.
+- **Match page, analysis view and lists** (`decideWithPolicy`): show "Selection unavailable", with no selection and no lean fallback. The decision is not made under the previous rule.
+- **Cards** (`matchCards`): an affected card has `pick: null` and a `selectionError`. Forecasts the snapshot covers keep their recorded selection.
+- **Reports** (`shownFootball`): if any card has a `selectionError`, the report is not built and is retried. A report is never written under an assumed policy. New report rows also record `selectionPolicy` for each selection; stored reports are not touched.
+- **Basketball** (selection frozen in the prediction): no production prediction is recorded that run. The stage reports `degraded` and retries next run. Earlier predictions keep their frozen selection and rule. Shadows and grading continue.
+- **Regression tests (synthetic):**
+  - load fails without a snapshot;
+  - the snapshot answers covered times and throws after;
+  - `decideWithPolicy` gives "Selection unavailable", not the previous rule;
+  - the card shows no selection and no lean, and the report is refused;
+  - the same store keeps the recorded selection;
+  - basketball records nothing while broken and predicts normally on the next run, under the rule read from the record.
 
-**No model was changed or promoted in this work.** This is a selection-policy change only. Model evidence gathered at the same time:
+## 5. Real stored traces (historical replay, corrected rule)
 
-- **`profile-football-1` as a goals signal** (Production, read): 639 paired finished matches, latest pre-kickoff forecasts, compared with `poisson-temporal-2`. Negative differences mean the profile model is better.
-  - Over 2.5 log loss: +0.010 (95% bootstrap −0.008 to +0.026).
-  - Over 2.5 Brier: +0.004 (−0.003 to +0.011).
-  - BTTS log loss: +0.010 (−0.004 to +0.026).
-  - 1X2 log loss: −0.022 (−0.043 to +0.000).
-  - **Not better for goals. For 1X2 it is borderline**: the interval touches zero, and these are mostly previously inspected matches. It does not meet `PROFILE_GATE`. It is a candidate for a pre-registered prospective test only.
-- **Profile update lag** (Production, read), for matches kicked off in the last 14 days:
-  - Football, 4,342 applied updates: kickoff → applied median 37 h, p90 125 h; 2,285 (53%) were applied more than 24 h after kickoff. Observed → applied median 9.1 h, p90 107 h. A further 2,512 updates are in state `missing`.
-  - Basketball, 81 updates: median 40 h.
-  - The 26 h case in register #27 is therefore typical, not an outlier. **Cause not established in this phase.** Recorded as an open finding.
-
-## 5. Real stored traces (Production, read; selection as it would be after activation)
-
-| Match | Forecast (saved → kickoff) | Evidence → probabilities | Ranked candidates (top 3) | Old shown | New selection | Settlement (regulation) |
+| Match | Forecast (saved → kickoff) | Probabilities (xG; 1X2) | Ranked top 3 (of 107) | Old shown | New selection | Regulation score |
 |---|---|---|---|---|---|---|
-| Aston Villa v PSG, UCL | `3a82ecfd…` `sf1-pt2-1`, 8 Dec 15:01 → 20:00 | 10 earlier matches each; xG 1.15 / 2.00; 1X2 23.6 / 26.5 / 50.0 | Over 0.5 95.7%; PSG over 0.5 86.5%; Over 1.5 82.3% | Away or draw 76.4%: correct | Over 0.5 goals 95.7%: **correct** | 1–1 |
-| Roma v Sporting, UCL | `0da9170b…` `sf1-pt2-1`, 8 Dec 15:01 → 20:00 | xG 2.03 / 1.20; 1X2 53.8 / 24.7 / 21.6 | Over 0.5 96.1%; Roma over 0.5 86.9%; Over 1.5 83.3% | Over 2.5 62.7%: incorrect | Over 0.5 goals 96.1%: **incorrect** | 0–0 |
-| América de Cali v Atl. Bucaramanga | `28525d5a…` `sf1-pt2-1`, 9 Dec 00:01 → 01:15 | xG 1.35 / 1.28; 1X2 44.1 / 26.8 / 29.1 | Over 0.5 92.8%; home over 0.5 74.2%; Over 1.5 73.9% | Lean home 44.1%: incorrect | Over 0.5 goals 92.8%: **correct** | 1–2 |
-| Real Cartagena v Envigado | `544c12fd…` `sf1-pt2-1`, 8 Dec 15:01 → 22:45 | xG 1.49 / 1.09; 1X2 43.9 / 28.2 / 27.9 | Over 0.5 92.4%; home over 0.5 77.6%; under 3.5 74.0% | Lean home 43.9%: correct | Over 0.5 goals 92.4%: **correct** | 2–0 |
+| Mohun Bagan v Bengaluru, ISL | `30df18d8…` `sf1-pt2-1`, 9 Dec 12:01 → 14:00 | 1.37 / 1.25; 43.0 / 26.9 / 30.1 | Bengaluru under 3.5 96.2%; Mohun Bagan under 3.5 95.0%; Over 0.5 92.7% | Lean home 43.0%: incorrect | Bengaluru under 3.5 goals 96.2%: **correct** | 0–1 |
+| Esperance v Hammam Sousse, Tunisia | `19bdd95c…` `sf1-pt2-1`, 9 Dec 12:01 → 13:00 | 2.09 / 0.15; 70.5 / 20.1 / 9.3 | Hammam Sousse under 3.5 **100.0% (rounded)**; under 2.5 99.95% | Home win 70.5%: correct | Hammam Sousse under 3.5: **correct** | 1–0 |
+| Odisha v Goa, ISL | `65c26da6…` `sf1-pt2-1`, 9 Dec 00:01 → 11:30 | 1.33 / 1.32; 32.4 / 27.9 / 39.7 | Goa under 3.5 95.5%; Odisha under 3.5 95.4%; Over 0.5 93.0% | Away or draw 67.6%: correct | Goa under 3.5 95.5%: **incorrect** | 3–5 |
+| Kawasaki v Yokohama F.M., Emperor's Cup | `f7d97827…` `poisson-temporal-2`, 9 Dec 09:56 → 10:00 | 1.62 / 1.27; 45.5 / 24.4 / 30.1 | Yokohama under 3.5 96.0%; Over 0.5 94.4%; Kawasaki under 3.5 91.9% | Over 1.5 78.3%: correct | Yokohama under 3.5 96.0%: **incorrect** | 0–4 |
 
 - **What production displayed:** the old selection, because the policy is not active.
-- **What the new column shows:** the output of the same code path the card uses once a forecast is saved after activation. The ranking and settlement come from the stored forecast and the stored final.
+- **Display issue found:** the Esperance trace shows a chance that rounds to 100.0%; the model's value is 0.99995. Stating 100% implies certainty, so the display needs a "> 99.9%" form before any activation. This is not done yet (§8).
 
-## 6. Versioning, history and reports
+## 6. Learning delays: fresh finals, late finals, historical imports, supplementary statistics (Production, read)
 
-- **Recording the policy.** Activation is an append-only row in `model_release_decisions` (`model_version = 'selection-policy'`). Production has none (read today), so the shipped code changes no card.
-- **Which forecasts use it.** A forecast uses `most-likely-1` only if it was saved inside an activated window. Earlier forecasts keep the old rule on every surface. That means historical selections and existing reports are never re-selected: one test covers cards and another covers report text.
-- **One implementation everywhere.** The match page, analysis view, recommendation list, match cards, carousel and daily reports all call `decideRecommendation` with the same policy resolver.
-- **Basketball** selections stay frozen in the prediction payload at creation.
-- **Grading.** The primary selection is settled from its full option (side, line, score), so team totals settle on the team's own goals. Grading and learning are unchanged and idempotent.
-- **Known limitation.** The application role has the ordinary read/write/delete grant on `model_release_decisions`, so the history is append-only by code, not by permission. This is documented in the PostgreSQL test.
+**Population and classes**
+- Football score updates for kickoffs in the last 14 days, using the first application per canonical match.
+- Each match is classified from its `fixture` claims (first time listed, first time seen final):
 
-## 7. Owner decision required before activation
+| Class | Definition | n | Kickoff → first final seen | First final seen → applied |
+|---|---|---|---|---|
+| **Fresh verified final** | Listed before kickoff; final seen ≤ 4 h after kickoff | 1,912 | median 1.95 h (p90 2.74) | median 0.9 h; p90 104 h (see below) |
+| **Late final** | Listed before kickoff; final first seen > 4 h after kickoff (721 LiveScore-only) | 760 | median 26.7 h (p90 123) | median 6.9 h |
+| **Historical import** | First listed after kickoff (216 LiveScore) | 218 | median 24.3 h | median 27.8 h |
+| No claim evidence | Claims not retained | 26 | — | kickoff → applied median 2.5 h |
 
-Activating `most-likely-1` makes nearly every football card read "Over 0.5 goals" at about 92–97%. That is what the rule asked for ("the most likely, best-supported selection") and it measures as calibrated to within about 1–2.5 points, but it carries little match-specific information. The options:
+**Fresh finals by kickoff day** (first final seen → applied)
 
-1. **Activate `most-likely-1` as built.** Highest hit rate; mostly Over 0.5.
-2. **Activate a variant without 0.5 lines.** 78.5% hit; more varied; overconfident above 90% (needs recalibration first). Not implemented as a policy; the measurement above is for comparison.
-3. **Keep the previous policy.** 64.5% as shown; overconfident by 3–7 points.
+| Kickoff | n | Within 3 h | Over 24 h | Median |
+|---|---|---|---|---|
+| 25 Nov – 1 Dec | 764 | 0 | 702 | 22–164 h |
+| 2 – 6 Dec | 911 | 881 | 0 | 0.1–0.4 h |
+| 7 Dec | 86 | 4 | 1 | 10.7 h |
+| 8 – 9 Dec | 151 | 151 | 0 | 0.2–0.4 h |
 
-**My recommendation:** do not activate before reviewing this table. If option 1 is chosen, keep the "not validated" label until the per-market qualification has 100 decisive post-activation results.
+**Findings**
+1. **The long delays were the launch catch-up, not an ongoing defect.** Profile learning began on 2 Dec. The 808 updates applied at 17:00 that day were the backlog of 25 Nov–1 Dec finals. Since then, fresh finals are applied within a median of 0.1–0.4 h. The 26 h case in register #27 belongs to the 7 Dec episode: 82 updates were applied together at 06:00 on 8 Dec. **Cause not established** from these records.
+2. **The 2-minute live learning path has been off since 3 Dec 09:00** (`profiles:tick` last ran then). `profileTick` runs only when `caughtUp` (backlog < 50). The backlog has been 84–86 since then:
+   - 82 are AET/PEN finals with no regulation-time score (69 LiveScore, 16 openfootball, 1 5DollarFootballAPI);
+   - they can never be applied (held as `invalid`), so the gate never opens.
 
-**To activate (owner-approved only):** `node scripts/azure/selection-policy.mjs activate --confirm "<note>"`, run from the import job after this branch is deployed. `status` shows the history.
+   Fresh finals are therefore applied by the hourly runs instead: applied minutes cluster at :00–:02 (`mnemba-update-0`) and :22–:23 (`mnemba-update-1`). As a side effect, every hourly run performs the full 400-day scan. **Proposed fix, not made:** count only processable finals in the gate. This is a learning-pipeline change and needs its own review.
+3. **Late finals are a data-arrival delay.** LiveScore-only matches first show a final a median 26.7 h after kickoff, then are applied in a median of 6.9 h.
+4. **Historical imports** (listed after kickoff) wait a median of 27.8 h from first final to applied. They mostly arrived during the launch backlog.
+5. **Supplementary statistics are separate by design** and never block goals:
+   - corners are applied a median 2.3 h after kickoff (655);
+   - 72 h `missing` markers are written as designed (corners 956, cards 1,453), with cards unverified;
+   - 712 legacy combined `stats` records were applied a median 95 h after kickoff, as part of the launch catch-up.
+6. **Basketball** (81 updates): kickoff → applied median 39.7 h; observed → applied 16.7 h. These are not separated into classes; basketball has no claim history. **Not established.**
 
-## 8. Tests, limitations and rollback
+## 7. Tests and verification
 
-**Tests**
-- **Synthetic:** `tests/system/selection-policy.test.mjs`, 10 tests. They show that:
-  - Over 0.5 is compared;
-  - an 86%+ option is chosen but was dropped by the old band;
-  - the displayed selection equals the first in the ranking, with probabilities unchanged;
-  - DNB is ranked by its win chance, and a draw settles as a push;
-  - limitations are stated and nothing is selected after kickoff;
-  - every category has an availability status;
-  - team totals, extra time, quarter and whole lines settle correctly;
-  - the basketball winner includes overtime, integer lines push and ±7.5 is excluded;
-  - the activation and deactivation windows work;
-  - cards before and after activation behave correctly;
-  - old report text is unchanged.
-- **Full suite:** npm exit 0, 68 + 479 tests.
-- **Static checks:** `tsc --noEmit` clean. Lint shows 83 errors, equal to the CI baseline. `git diff --check` clean.
-- **PostgreSQL 18, as `mnemba_app`:** a new test covers decision insert and read, the cards versioned by forecast time, and the delete limitation. 2 of 2 pass.
+**Synthetic tests**
+- `tests/system/selection-policy.test.mjs`, 13 tests:
+  - every registry line and every 0.5 line is a candidate and priced;
+  - formerly excluded lines settle correctly;
+  - an option above 85% is chosen;
+  - the displayed selection is the first in the ranking;
+  - DNB push;
+  - limitations are stated;
+  - availability has a kind for every limitation;
+  - settlement;
+  - basketball including ±7.5;
+  - activation windows;
+  - cards before and after activation;
+  - old report text unchanged;
+  - lookup-failure cases (§4).
+- `tests/system/basketball.test.mjs`: unreadable policy means no production prediction, and the next run retries.
 
-**Limitations**
-- **PostgreSQL 17 not tested.** Production is PostgreSQL **17.11**. The isolated runs (here and in PR #138) used 18, and I could not run a PostgreSQL 17 cluster in this session: running downloaded binaries was not permitted. This change adds no schema and uses only `INSERT` and `SELECT` on an existing table, but the version requirement is **not yet met**.
-- **No untouched results yet** (§3).
-- **Basketball evidence is 20 games.**
-- **The new hit rate is not a model improvement** and must not be presented as one.
+**Full suite and static checks**
+- npm exit 0: 68 + 483 tests.
+- `tsc --noEmit` (both configs) clean.
+- Lint at the 83-error baseline.
+- `git diff --check` clean.
+
+**PostgreSQL 17** (production is 17.11)
+- `.github/workflows/ci.yml` now starts the official `postgres:17` image, pinned by digest, as a disposable service.
+- It runs `tests/azure/live-integrity-postgres.test.mjs` as a separate `mnemba_app` role with production's grant rule.
+- A version test fails if the server is not major version 17, and fails instead of skipping if the URLs are missing.
+- The approved environment is the existing public-repository CI: no local binaries and no new spending. The result is on the PR's CI run.
+- Locally, the same tests pass on PostgreSQL 18, and the version guard correctly fails there when 17 is required.
+
+## 8. Limitations, open items and rollback
+
+**Limitations and open items**
+- **Owner decision.** Activation would make football cards read "Team under 3.5 goals" or "Over 0.5 goals" at a median 97.4%. That is calibrated within about 0.5 points in its main band, but carries little match-specific information. It is the owner's decision; nothing is activated.
+- **Display.** Chances that round to 100% must be shown as "> 99.9%" before activation.
+- **Basketball.** Spread selections are overconfident on 20 games; the spread SD needs review.
+- **Evidence.** No untouched or prospective evidence exists yet; 17 later matches only.
 
 **Rollback**
-- **Before activation:** nothing to undo; the code is inert. Revert the commit if needed.
-- **After activation:** `node scripts/azure/selection-policy.mjs deactivate --confirm "<note>"`. Forecasts saved after that point use the previous rule. Forecasts saved inside the window keep the selection they were shown with, which is required for honest history.
-- **No schema change** and no data migration.
+- **No schema change.**
+- **Before activation:** revert.
+- **After activation:** `node scripts/azure/selection-policy.mjs deactivate --confirm "<note>"`. Forecasts saved in the window keep the selection they were shown with.
+- The CI change can be reverted independently.

@@ -26,6 +26,14 @@ const INSERT_READ = new Set(['ai_shadow_assessments', 'ai_shadow_predictions', '
 const NO_DELETE = new Set(['daily_reports', 'report_deliveries', 'profile_updates', 'team_profiles']);
 const KICKOFF = Date.parse('2026-12-08T18:00:00Z');
 
+// When a major version is required (CI sets 17, production's major version), the tests must run and must be on it.
+test('PostgreSQL server is the required major version', {skip: !process.env.MNEMBA_TEST_PG_MAJOR}, async () => {
+  assert.ok(OWNER && APP, 'MNEMBA_TEST_PG_MAJOR is set, so both database URLs must be set (no silent skip)');
+  const c = new pg.Client({connectionString: OWNER}); await c.connect();
+  try { const v = Number((await c.query('SHOW server_version_num')).rows[0].server_version_num); assert.equal(Math.floor(v / 10000), Number(process.env.MNEMBA_TEST_PG_MAJOR), `server_version_num ${v}`); }
+  finally { await c.end(); }
+});
+
 async function build(client, schema, appRole) {
   const lite = database(); await lite.store.init();
   const tables = lite.sqlite.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all(), created = new Set();

@@ -4,12 +4,13 @@
 // versioning by forecast time (history and old reports never re-selected), both sports working.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SELECTION_POLICY, rankFootball, footballCandidates, extremeLine, FOOTBALL_AVAILABILITY, BASKETBALL_AVAILABILITY, mostLikelyBasketball, loadSelectionPolicy, recordSelectionDecision} from '../../lib/football/selection-policy.mjs';
-import {decideRecommendation, experimentalReason, RULE_VERSION} from '../../lib/football/recommendations.mjs';
+import {SELECTION_POLICY, rankFootball, footballCandidates, FOOTBALL_AVAILABILITY, BASKETBALL_AVAILABILITY, mostLikelyBasketball, loadSelectionPolicy, recordSelectionDecision, SelectionPolicyUnavailable} from '../../lib/football/selection-policy.mjs';
+import {decideRecommendation, decideWithPolicy, experimentalReason, RULE_VERSION} from '../../lib/football/recommendations.mjs';
 import {COMPOSITE} from '../../lib/football/composite.mjs';
 import {settleFootballPick} from '../../lib/football/settlement.mjs';
 import {settleBasketball, basketballMarkets, selectBasketball} from '../../lib/basketball/markets.mjs';
 import {pickLabel} from '../../lib/football/pick-label.mjs';
+import {marketOptions, settleMarket} from '../../lib/football/market-registry.mjs';
 import {matchCards} from '../../lib/football/match-cards.mjs';
 import {summariseShown} from '../../lib/football/shown-summary.mjs';
 import {shownText} from '../../lib/football/digest-email.mjs';
@@ -23,15 +24,25 @@ const forecast = (xg, pr, extra = {}) => ({expectedGoals: xg, probabilities: pr,
 const always = {at: () => ({football: SELECTION_POLICY.football, basketball: SELECTION_POLICY.basketball, activatedAt: 0})};
 const key = o => `${o.market}|${o.side ?? ''}|${o.line ?? ''}|${o.selection ?? ''}`;
 
-test('Over 0.5 (match and team) reaches the comparison; extreme lines are documented, not candidates', () => {
+test('Over 0.5 (match and team) and every priced registry line reach the comparison; no product-preference exclusion', () => {
   const c = footballCandidates().map(key);
   for (const k of ['total|both|0.5|over', 'total|home|0.5|over', 'total|away|0.5|under']) assert.ok(c.includes(k), k);
+  for (const o of marketOptions()) assert.ok(c.includes(key(o)), `registry line ${key(o)} is a candidate`);
+  for (const k of ['total|away|3.5|under', 'total|home|2|over', 'asian-handicap|home|-1|', 'asian-handicap|home|1.5|']) assert.ok(c.includes(k), k);
   const ranked = rankFootball(forecast([1.5, 1.2], [0.45, 0.27, 0.28]));
+  assert.equal(ranked.length, c.length, 'every candidate is priced');
   assert.ok(ranked.some(o => key(o) === 'total|both|0.5|over'), 'Over 0.5 is priced and ranked');
-  assert.ok(!ranked.some(extremeLine), 'no extreme line among candidates');
-  assert.ok(extremeLine({market: 'total', side: 'away', line: 3.5}) && extremeLine({market: 'asian-handicap', line: -1}));
-  assert.ok(!extremeLine({market: 'total', side: 'both', line: 3.5}) && !extremeLine({market: 'total', side: 'home', line: 1.5}));
   for (let i = 1; i < ranked.length; i++) assert.ok(ranked[i - 1].probabilities.win >= ranked[i].probabilities.win, 'sorted by chance of winning');
+});
+
+test('lines that were excluded before settle correctly: team totals on their own side, whole and quarter handicaps', () => {
+  assert.equal(settleMarket({market: 'total', side: 'away', line: 3.5, selection: 'under'}, 4, 1), 'win', 'away team total uses away goals only');
+  assert.equal(settleMarket({market: 'total', side: 'home', line: 2, selection: 'over'}, 2, 0), 'push');
+  assert.equal(settleMarket({market: 'total', side: 'home', line: 2.25, selection: 'over'}, 2, 0), 'half-loss');
+  assert.equal(settleMarket({market: 'asian-handicap', side: 'home', line: -1}, 2, 1), 'push');
+  assert.equal(settleMarket({market: 'asian-handicap', side: 'home', line: -1.5}, 2, 1), 'loss');
+  assert.equal(settleMarket({market: 'asian-handicap', side: 'home', line: -0.75}, 2, 1), 'half-win');
+  assert.equal(settleMarket({market: 'asian-handicap', side: 'home', line: 1.5}, 0, 1), 'win');
 });
 
 test('an option above 85% is chosen by most-likely-1 but was discarded by the old 60-85% band; probabilities are not rewritten', () => {
@@ -65,13 +76,14 @@ test('limitations are stated, not used to hide the estimate; the old gates still
   assert.equal(started.primary, null, 'never selected after kickoff');
 });
 
-test('every market category has an availability status with a reason when not a candidate', () => {
+test('every market category has a status; anything not ranked has a genuine model or data limitation, never a preference', () => {
   for (const t of [FOOTBALL_AVAILABILITY, BASKETBALL_AVAILABILITY]) for (const r of t) {
-    assert.ok(['candidate', 'details-only', 'unavailable'].includes(r.status), r.market);
-    if (r.status !== 'candidate') assert.ok(r.note?.length > 10, `${r.market} has a reason`);
+    assert.ok(['candidate', 'unavailable'].includes(r.status), r.market);
+    if (r.status === 'unavailable') { assert.ok(['model', 'data'].includes(r.kind), `${r.market} limitation kind`); assert.ok(r.note?.length > 10, `${r.market} has a reason`); }
   }
-  assert.ok(FOOTBALL_AVAILABILITY.some(r => /Cards/.test(r.market) && r.status === 'unavailable' && /unverified/.test(r.note)), 'card definitions not treated as verified');
+  assert.ok(FOOTBALL_AVAILABILITY.some(r => /Cards/.test(r.market) && r.kind === 'data' && /unverified/.test(r.note)), 'card definitions not treated as verified');
   assert.ok(FOOTBALL_AVAILABILITY.some(r => /Corners/.test(r.market) && r.status === 'unavailable'));
+  assert.ok(BASKETBALL_AVAILABILITY.some(r => /±7.5/.test(r.market) && r.status === 'candidate'));
 });
 
 test('settlement: team totals use their own side; regulation score after extra time; quarter lines half-settle', () => {
@@ -85,13 +97,12 @@ test('settlement: team totals use their own side; regulation score after extra t
   assert.equal(settleFootballPick({market: 'total', side: 'both', line: 2, selection: 'over'}, ft(1, 1)).settlement, 'push');
 });
 
-test('basketball: most likely among stored items, wide spreads excluded; overtime counts; integer lines push', () => {
+test('basketball: most likely among all stored items (±7.5 included); overtime counts; integer lines push', () => {
   const items = basketballMarkets({winner: {home: 0.62}, total: {expected: 224}, margin: {expected: 3}}, {totalSd: 18, marginSd: 12, teamSd: 11}, {total: 223.5, team: 111.5}, {home: 'A', away: 'B'});
   const sel = mostLikelyBasketball(items);
   assert.equal(sel.state, 'possible'); assert.equal(sel.rule, SELECTION_POLICY.basketball);
-  assert.ok(!(sel.pick.key.startsWith('spread') && Math.abs(sel.pick.line) > 3.5), 'no ±7.5 spread chosen');
-  const best = Math.max(...items.filter(m => !(m.key.startsWith('spread') && Math.abs(m.line) > 3.5)).map(m => m.probability));
-  assert.equal(sel.pick.probability, best);
+  assert.equal(sel.pick.probability, Math.max(...items.map(m => m.probability)), 'top of every stored item');
+  assert.ok(items.some(m => m.key === 'spread7.5'), '±7.5 spreads are among the items');
   assert.equal(mostLikelyBasketball([]).state, 'unavailable');
   assert.equal(selectBasketball(items, null).state, 'not-qualifying', 'previous selector unchanged');
   assert.equal(settleBasketball({key: 'winner', selection: 'home'}, {homeScore: 120, awayScore: 118}), 'correct', 'final includes overtime');
@@ -142,4 +153,56 @@ test('reports: summaries without most-likely selections render exactly as before
   assert.doesNotMatch(text.join('\n'), /most-likely selections/);
   const y = summariseShown([...rows, r('most-likely', 'correct')]);
   assert.match(shownText('football', y).join('\n'), /1 most-likely selections \(policy most-likely-1\)/);
+});
+
+// ---- Lookup failures cannot silently change the policy (synthetic store failures) ----
+const failing = (store, {fail}) => { const all = store.all.bind(store); store.all = (sql, ...a) => fail() && /model_release_decisions/.test(sql) ? Promise.reject(Error('connection reset')) : all(sql, ...a); return store; };
+
+test('a failed decision lookup is an error, not "no activation"; a snapshot answers only for times it covers', async () => {
+  const {store, sqlite} = database(); let now = NOW, broken = false; store.now = () => now; failing(store, {fail: () => broken});
+  try {
+    await store.init();
+    broken = true;
+    await assert.rejects(loadSelectionPolicy(store), SelectionPolicyUnavailable, 'no snapshot: the load fails');
+    broken = false; await recordSelectionDecision(store, 'activated', NOW - 3600000, 'test'); now = NOW + 600000;
+    assert.equal((await loadSelectionPolicy(store)).at(NOW - 60000).football, SELECTION_POLICY.football, 'snapshot read 10 min after the forecast');
+    broken = true; now = NOW + 3600000;
+    const p = await loadSelectionPolicy(store);
+    assert.ok(p.degraded);
+    assert.equal(p.at(NOW - 60000).football, SELECTION_POLICY.football, 'recorded policy preserved for covered times');
+    assert.equal(p.at(NOW - 7200000), null, 'before activation: previous policy, as recorded');
+    assert.throws(() => p.at(NOW + 1800000), SelectionPolicyUnavailable, 'after the snapshot: unknown, not assumed');
+    const a = forecast([2.6, 0.5], [0.78, 0.14, 0.08], {asOf: NOW + 1800000});
+    const d = await decideWithPolicy(store, f, a, NOW + 1800000);
+    assert.equal(d.primary, null); assert.equal(d.policyError, true); assert.equal(d.decision, 'Selection unavailable');
+    assert.notEqual(d.ruleVersion, RULE_VERSION, 'not decided by the previous rule');
+  } finally { sqlite.close(); }
+});
+
+test('cards and reports: an unreadable policy shows no selection (no lean fallback) and the report is not built', async () => {
+  const {store, sqlite} = database(); const now = Date.parse('2026-09-10T12:00:00Z'); let broken = false; store.now = () => now; failing(store, {fail: () => broken});
+  try {
+    await store.init(); const service = new IntelligenceService(store); await service.initialize();
+    const fs = [6401].map(i => normalizeFixture('api-football', apiFixture(i, 'NS', '2026-09-11T15:00:00Z', i, i + 1000))); await service.saveFixtures(fs);
+    await recordSelectionDecision(store, 'activated', now - 3600000, 'test');
+    await store.run('INSERT INTO analysis_forecasts(id,fixture_id,model_version,as_of,kickoff_at,max_known_at,training_allowed,payload,evidence_ids) VALUES(?,?,?,?,?,?,?,?,?)', 'fc', fs[0].id, 'poisson-temporal-1', now - 1800000, fs[0].startsAt, now - 1800000, 1,
+      JSON.stringify({expectedGoals: [2.6, 0.5], probabilities: [0.78, 0.14, 0.08], factors: {home: {games: 20, restDays: 5}, away: {games: 20, restDays: 6}}}), '[]');
+    const opts = {decide: decideRecommendation, reasonFor: experimentalReason};
+    const ok = (await matchCards(store, fs, opts)).get(fs[0].id);
+    assert.equal(ok.pick.strength, 'most-likely'); assert.equal(ok.pick.policy, SELECTION_POLICY.football);
+    broken = true;
+    const {matchCards: fresh} = await import('../../lib/football/match-cards.mjs?nocache');
+    const {store: other, sqlite: sq2} = database(); other.now = () => now; failing(other, {fail: () => true});
+    try {
+      await other.init(); const svc = new IntelligenceService(other); await svc.initialize(); await svc.saveFixtures(fs);
+      await other.run('INSERT INTO analysis_forecasts(id,fixture_id,model_version,as_of,kickoff_at,max_known_at,training_allowed,payload,evidence_ids) VALUES(?,?,?,?,?,?,?,?,?)', 'fc', fs[0].id, 'poisson-temporal-1', now - 1800000, fs[0].startsAt, now - 1800000, 1,
+        JSON.stringify({expectedGoals: [2.6, 0.5], probabilities: [0.78, 0.14, 0.08], factors: {home: {games: 20, restDays: 5}, away: {games: 20, restDays: 6}}}), '[]');
+      const c = (await fresh(other, fs, opts)).get(fs[0].id);
+      assert.equal(c.pick, null, 'no selection, and no lean fallback'); assert.match(c.selectionError, /could not be read/); assert.equal(c.validation, 'Selection unavailable');
+      const {shownFootball} = await import('../../lib/football/shown-summary.mjs');
+      await assert.rejects(shownFootball(svc, {start: now, end: now + 2 * 864e5}), SelectionPolicyUnavailable, 'report not built under an assumed policy');
+    } finally { sq2.close(); }
+    const cached = (await matchCards(store, fs, opts)).get(fs[0].id);
+    assert.deepEqual(cached.pick, ok.pick, 'same store, forecast covered by the last snapshot: recorded selection preserved');
+  } finally { sqlite.close(); }
 });
