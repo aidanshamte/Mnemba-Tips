@@ -81,7 +81,8 @@ test('health signals count stalled live records; CSV carries corner/card settlem
     const f = {...normalizeFixture('api-football', apiFixture(9702, 'NS', '2026-11-26T09:00:00Z', 10, 20))};
     await w.service.saveFixtures([f]);
     const hist = []; for (let i = 0; i < 24; i++) hist.push({startsAt: now - (40 - i) * 864e5, status: 'FT', home: i % 2 ? f.home : {id: 'o'}, away: i % 2 ? {id: 'o'} : f.away, corners: {home: 6, away: 4}, cards: {home: {yellow: 2, red: 0}, away: {yellow: 1, red: 1}}});
-    // A forecast recorded before cards were withheld (2026-12-08) carries a cards estimate; it is still settled.
+    // A forecast recorded before cards were withheld (2026-12-08) carries a cards estimate; its counts and outcomes are kept,
+    // but the settlement is 'unverified' (card definition not checkable, 2026-12-09) and excluded from the report's Brier.
     const special = {...specialMarkets(f, hist, f.startsAt), cards: {totals: [2.5, 3.5, 4.5, 5.5].map(line => ({line, over: 0.5})), home: [], away: []}}, asOf = f.startsAt - 3600000;
     await w.store.run('INSERT INTO analysis_forecasts(id,fixture_id,model_version,as_of,kickoff_at,max_known_at,training_allowed,payload,evidence_ids) VALUES(?,?,?,?,?,?,?,?,?)', 'fs1', f.id, 'poisson-temporal-1', asOf, f.startsAt, asOf - 1, 1, JSON.stringify({probabilities: [0.5, 0.3, 0.2], special}), '[]');
     const settled = settleSpecial(special, {corners: {home: 7, away: 5}, cards: {home: {yellow: 3, red: 0}, away: {yellow: 1, red: 1}}});
@@ -89,7 +90,7 @@ test('health signals count stalled live records; CSV carries corner/card settlem
     const csv = reportCsv(await dailyReport(w.service, new URLSearchParams({date: '2026-11-26', timezone: 'UTC'}))).split('\n');
     const head = csv[0].split(','), row = csv[1].split(','), col = k => row[head.indexOf(k)];
     assert.deepEqual([col('corners_state'), col('corners_count'), col('corners_over_9.5_outcome')], ['settled', '12', 'over']);
-    assert.deepEqual([col('cards_state'), col('cards_count'), col('cards_over_3.5_outcome')], ['settled', '5', 'over'], 'yellow + red as counted by the source');
+    assert.deepEqual([col('cards_state'), col('cards_count'), col('cards_over_3.5_outcome')], ['unverified', '5', 'over'], 'yellow + red as counted by the source, recorded but not verified');
   } finally { w.sqlite.close(); }
 });
 
