@@ -15,6 +15,18 @@ jobs:
     env:
       # Existing lint errors on main; new code may not add to them.
       LINT_ERROR_BASELINE: 83
+    services:
+      # Disposable database for the PostgreSQL tests: production's major version (17), official image pinned by digest.
+      # The passwords below exist only inside this throwaway CI container.
+      postgres:
+        image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        env:
+          POSTGRES_USER: mnembaadmin
+          POSTGRES_PASSWORD: ci-only-disposable
+          POSTGRES_DB: mnemba_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U mnembaadmin -d mnemba_test" --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -26,6 +38,15 @@ jobs:
         run: node --test tests/unit/*.test.mjs
       - name: System tests
         run: node --test tests/system/*.test.mjs
+      - name: PostgreSQL 17 tests, run as the application role
+        env:
+          PGPASSWORD: ci-only-disposable
+          DATABASE_URL: postgres://mnembaadmin:ci-only-disposable@localhost:5432/mnemba_test
+          MNEMBA_TEST_APP_DATABASE_URL: postgres://mnemba_app:ci-only-app@localhost:5432/mnemba_test
+          MNEMBA_TEST_PG_MAJOR: '17'
+        run: |
+          psql -h localhost -U mnembaadmin -d mnemba_test -v ON_ERROR_STOP=1 -c "CREATE ROLE mnemba_app LOGIN PASSWORD 'ci-only-app'"
+          node --test tests/azure/live-integrity-postgres.test.mjs
       - name: Type checks
         run: |
           npx tsc --noEmit

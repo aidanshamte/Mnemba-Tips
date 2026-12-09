@@ -9,9 +9,10 @@ import {useTimeZone} from './local-time';
 import SiteNav from './site-nav';
 import LocalTime from './local-time';
 import {StatePanel} from './mt-ui';
+import {formatChance} from '@/lib/chance.mjs';
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- API payload
-const pct = (p?: number) => p == null ? '–' : `${Math.round(p * 100)}%`;
+const pct = (p?: number) => formatChance(p);
 
 export function GameRow({g}: {g: Row}) {
   const scored = g.homeScore != null && g.awayScore != null, p = g.prediction;

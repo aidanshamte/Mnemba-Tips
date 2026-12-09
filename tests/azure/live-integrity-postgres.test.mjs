@@ -15,6 +15,9 @@ import {Store} from '../../lib/football/store.mjs';
 import {IntelligenceService} from '../../lib/football/intelligence.mjs';
 import {ModelLab} from '../../lib/football/model-lab.mjs';
 import {normalizeFixture} from '../../lib/football/providers.mjs';
+import {SELECTION_POLICY, loadSelectionPolicy, recordSelectionDecision} from '../../lib/football/selection-policy.mjs';
+import {matchCards} from '../../lib/football/match-cards.mjs';
+import {decideRecommendation, experimentalReason} from '../../lib/football/recommendations.mjs';
 
 const OWNER = process.env.DATABASE_URL, APP = process.env.MNEMBA_TEST_APP_DATABASE_URL;
 const ROWID_TABLES = new Set(['analysis_grade_audit', 'recommendation_grades']);
@@ -22,6 +25,14 @@ const READ_ONLY = /^(bdl_|tsa_)|^(_mnemba_migration|migration_conflicts)$/;
 const INSERT_READ = new Set(['ai_shadow_assessments', 'ai_shadow_predictions', 'count_shadow_predictions']);
 const NO_DELETE = new Set(['daily_reports', 'report_deliveries', 'profile_updates', 'team_profiles']);
 const KICKOFF = Date.parse('2026-12-08T18:00:00Z');
+
+// When a major version is required (CI sets 17, production's major version), the tests must run and must be on it.
+test('PostgreSQL server is the required major version', {skip: !process.env.MNEMBA_TEST_PG_MAJOR}, async () => {
+  assert.ok(OWNER && APP, 'MNEMBA_TEST_PG_MAJOR is set, so both database URLs must be set (no silent skip)');
+  const c = new pg.Client({connectionString: OWNER}); await c.connect();
+  try { const v = Number((await c.query('SHOW server_version_num')).rows[0].server_version_num); assert.equal(Math.floor(v / 10000), Number(process.env.MNEMBA_TEST_PG_MAJOR), `server_version_num ${v}`); }
+  finally { await c.end(); }
+});
 
 async function build(client, schema, appRole) {
   const lite = database(); await lite.store.init();
@@ -98,6 +109,41 @@ test('PostgreSQL as the application role: scoped live grading, linked finals, co
     await store.run('INSERT INTO model_predictions(id,fixture_id,model_version,created_at,kickoff_at,label,payload) VALUES(?,?,?,?,?,?,?)', 'legacy', unrelated.id, 'football-elo-poisson-1', KICKOFF - 60000, KICKOFF, 'Test', JSON.stringify({probabilities: [0.6, 0.25, 0.15]}));
     await service.evaluateFixture(JSON.parse((await store.one('SELECT payload FROM fixtures WHERE id=?', unrelated.id)).payload));
     assert.ok(await store.one('SELECT correct FROM prediction_results WHERE id=?', 'legacy'), 'legacy result recorded');
+  } finally {
+    await pool?.end(); delete process.env.MNEMBA_DATABASE_SCHEMA;
+    await owner.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); await owner.end();
+  }
+});
+
+test('PostgreSQL as the application role: selection-policy decisions append and version the cards by forecast time', {skip: !OWNER || !APP}, async () => {
+  const schema = 't_' + randomUUID().replaceAll('-', '').slice(0, 20), appRole = new URL(APP).username;
+  const owner = new pg.Client({connectionString: OWNER}); await owner.connect();
+  let pool;
+  try {
+    await build(owner, schema, appRole);
+    process.env.MNEMBA_DATABASE_SCHEMA = schema;
+    pool = createPool(APP);
+    const store = new Store(postgresDatabase(pool));
+    assert.equal((await store.one('SELECT current_user u')).u, appRole);
+    const now = KICKOFF - 3 * 3600000; store.now = () => now;
+    const service = new IntelligenceService(store, {MNEMBA_SCHEMA_MANAGED: '1'}, {fetcher: async () => { throw Error('No network in this test'); }});
+    await service.initialize();
+    assert.equal((await loadSelectionPolicy(store)).at(now), null, 'no decision row: inert');
+    const fs = [201, 202].map((id, i) => normalizeFixture('api-football', apiFixture(id, 'NS', new Date(KICKOFF).toISOString(), 30 + i * 2, 31 + i * 2))); await service.saveFixtures(fs);
+    const put = (fx, asOf) => store.run('INSERT INTO analysis_forecasts(id,fixture_id,model_version,as_of,kickoff_at,max_known_at,training_allowed,payload,evidence_ids) VALUES(?,?,?,?,?,?,?,?,?)', `fc:${fx.id}`, fx.id, 'poisson-temporal-1', asOf, KICKOFF, asOf, 1,
+      JSON.stringify({expectedGoals: [2.6, 0.5], probabilities: [0.78, 0.14, 0.08], factors: {home: {games: 20, restDays: 5}, away: {games: 20, restDays: 6}}}), '[]');
+    await put(fs[0], now - 7200000);
+    await recordSelectionDecision(store, 'activated', now - 3600000, 'isolated test');
+    await put(fs[1], now - 60000);
+    const p = await loadSelectionPolicy(store);
+    assert.equal(p.at(now).football, SELECTION_POLICY.football); assert.equal(p.at(now - 7200000), null);
+    const cards = await matchCards(store, fs, {decide: decideRecommendation, reasonFor: experimentalReason, policy: p});
+    assert.notEqual(cards.get(fs[0].id).pick.strength, 'most-likely', 'forecast saved before activation keeps the previous policy');
+    assert.equal(cards.get(fs[1].id).pick.strength, 'most-likely');
+    // Documented limitation: model_release_decisions has the ordinary DISU grant, so the app role could delete a decision;
+    // history is append-only by code (recordSelectionDecision only inserts), not by permission.
+    await store.run('DELETE FROM model_release_decisions WHERE model_version=?', SELECTION_POLICY.decisionModel);
+    assert.equal((await loadSelectionPolicy(store)).at(now), null);
   } finally {
     await pool?.end(); delete process.env.MNEMBA_DATABASE_SCHEMA;
     await owner.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); await owner.end();

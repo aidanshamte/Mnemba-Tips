@@ -9,11 +9,12 @@ import LocalTime from './local-time';
 import {TeamIdentity, CompetitionIdentity} from './football-identity';
 import {StatusTag, matchStatusKind} from './mt-ui';
 import {BannerArt, artCredit, type Sport} from './sport-banner';
+import {formatChance, strengthLabels} from '@/lib/chance.mjs';
 
 type Side = {id?: string; name: string; abbreviation?: string};
 export type Slide = {key: string; sport: Sport; id: string; href: string; phase: 'upcoming' | 'live' | 'finished'; status?: string; elapsed?: number | null; period?: number | null; clock?: string | null; overtime?: number;
   competition: {id?: string; name: string}; home: Side; away: Side; startsAt: number; kickoffPrecision?: string; homeScore: number | null; awayScore: number | null; observedAt?: number | null;
-  pick: {label: string; probability: number; strength: 'preference' | 'lean'; qualified: boolean; early: boolean; result: string | null} | null; noPick: {title: string; reason: string | null} | null};
+  pick: {label: string; probability: number; strength: 'preference' | 'lean' | 'most-likely'; qualified: boolean; early: boolean; result: string | null} | null; noPick: {title: string; reason: string | null} | null};
 
 const PAUSE_KEY = 'mnemba-showcase-paused', DELAYED_MS = 5 * 60000;
 const readPaused = () => { try { return sessionStorage.getItem(PAUSE_KEY) === '1'; } catch { return false; } };
@@ -65,10 +66,10 @@ export default function MatchShowcase({slides, label = 'Featured matches'}: {sli
           <span><LocalTime fixture={{startsAt: s.startsAt, kickoffPrecision: s.kickoffPrecision}}/></span>
           {s.phase === 'live' && (seen != null ? <span className={delayed ? 'showcase-delayed' : undefined}>{delayed ? 'Live data delayed · last source update ' : 'Source update '}<LocalTime fixture={{startsAt: seen}}/></span> : <span className="showcase-delayed">Last source update unknown</span>)}</p>
         <p className="broadcast-insight">{p ? <>
-          <span className="showcase-kicker">{s.phase === 'upcoming' ? '' : s.sport === 'basketball' ? 'Pre-tip · ' : 'Pre-match · '}{pref ? 'Model preference' : 'Most likely'}</span>
-          <b>{p.label}</b> · Estimated chance {Math.round(p.probability * 100)}%
+          <span className="showcase-kicker">{s.phase === 'upcoming' ? '' : s.sport === 'basketball' ? 'Pre-tip · ' : 'Pre-match · '}{strengthLabels(p.strength, p.qualified).kicker}</span>
+          <b>{p.label}</b> · Estimated chance {formatChance(p.probability)}
           {p.result && <span className={`mt-card-result mt-card-${p.result}`}>{p.result === 'won' ? 'Correct' : p.result === 'lost' ? 'Missed' : 'Void'}</span>}
-          <span className={`mt-card-badge${p.qualified ? ' is-qualified' : ''}`}>{p.qualified ? 'Qualifying pick' : pref ? 'Not yet validated' : 'Lean only'}{p.early ? ' · early' : ''}</span></>
+          <span className={`mt-card-badge${p.qualified ? ' is-qualified' : ''}`}>{strengthLabels(p.strength, p.qualified).badge}{p.early ? ' · early' : ''}</span></>
           : <><span className="showcase-kicker">{s.noPick?.title}</span>{s.noPick?.reason ? ` ${s.noPick.reason}` : ''}</>}</p>
       </div>
       <a className="broadcast-action" href={s.href}>Analyze match ↗</a>

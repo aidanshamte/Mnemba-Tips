@@ -9,24 +9,25 @@ import {createPoller,liveDelay} from '@/lib/poller.mjs';
 import {ChevronRight} from 'lucide-react';
 import LocalTime from './local-time';
 import {StatusTag,matchStatusKind,StatePanel} from './mt-ui';
+import {formatChance,strengthLabels} from '@/lib/chance.mjs';
 type Side={id:string;name:string;abbreviation?:string};
 type Pick={key:string;selection:string;label:string;probability:number;line?:number};
 type Game={id:string;startsAt:number;status:string;phase:'upcoming'|'live'|'finished';period:number|null;clock:string|null;home:Side;away:Side;homeScore:number|null;awayScore:number|null;overtime:number;observedAt:number|null;
  prediction:{home:number;margin:number;total:number;selection:{state:string;pick?:Pick;reason?:string}|null}|null;result:{winnerCorrect:boolean;selection:(Pick&{result:string})|null}|null;limitation:string|null};
 export type BasketballDayData={games:Game[];counts:Record<string,number>;liveCheckedAt:number|null;note:string;query?:string;receivedAt?:number};
 export function nextDelay(data:BasketballDayData|null,failures:number){return liveDelay(Boolean(data?.games.some(g=>g.phase==='live')),failures);}
-const pct=(p:number)=>`${Math.round(p*100)}%`;
+const pct=(p:number)=>formatChance(p);
 function periodLabel(g:Game){if(g.status==='HT')return 'Half-time';if(g.phase!=='live')return undefined;const p=g.period??0;return `${p>4?`OT${p-4>1?p-4:''}`:`Q${p}`}${g.clock?` ${g.clock}`:''}`;}
 function Badge({side}:{side:Side}){return <span className="mt-bb-badge" aria-hidden="true">{(side.abbreviation??side.name).slice(0,3)}</span>;}
 /** Same analysis line as football rows: strongest supported option and chance, up to two reasons, one limitation. */
 function Analysis({g}:{g:Game}){
  const sel=g.prediction?.selection,res=g.result?.selection,started=g.phase!=='upcoming';
  if(g.prediction){
-  const fav=g.prediction.home>=0.5,pick=sel?.pick??null,qualified=sel?.state==='qualifying'&&!!pick;
+  const fav=g.prediction.home>=0.5,pick=sel?.pick??null,qualified=sel?.state==='qualifying'&&!!pick,lab=strengthLabels(pick?(sel?.state==='possible'?'most-likely':'preference'):'lean',qualified);
   const label=pick?pick.label:`${fav?g.home.name:g.away.name} to win`,p=pick?pick.probability:fav?g.prediction.home:1-g.prediction.home;
   const outcome=res?(res.result==='correct'?'Correct':res.result==='incorrect'?'Missed':res.result==='push'?'Void':null):started&&g.result&&!pick?(g.result.winnerCorrect?'Correct':'Missed'):null;
   const margin=g.prediction.margin;
-  return <span className="mt-fixture-card" data-card="analysed"><span className="mt-card-pick"><span className="mt-card-kicker">{started?'Pre-tip · ':''}{pick?'Model preference':'Most likely'}</span><strong className="mt-card-label">{label}</strong><span className="mt-card-pct">{pct(p)}</span>{outcome&&<span className={`mt-card-result mt-card-${outcome==='Correct'?'won':outcome==='Missed'?'lost':'push'}`}>{outcome}</span>}<span className={`mt-card-badge${qualified?' is-qualified':''}`}>{qualified?'Qualifying pick':pick?'Not yet validated':'Lean only'}</span></span>
+  return <span className="mt-fixture-card" data-card="analysed"><span className="mt-card-pick"><span className="mt-card-kicker">{started?'Pre-tip · ':''}{lab.kicker}</span><strong className="mt-card-label">{label}</strong><span className="mt-card-pct">{pct(p)}</span>{outcome&&<span className={`mt-card-result mt-card-${outcome==='Correct'?'won':outcome==='Missed'?'lost':'push'}`}>{outcome}</span>}<span className={`mt-card-badge${qualified?' is-qualified':''}`}>{lab.badge}</span></span>
    <span className="mt-card-reasons">Expected margin {margin>=0?`${g.home.abbreviation??g.home.name} +${margin.toFixed(1)}`:`${g.away.abbreviation??g.away.name} +${(-margin).toFixed(1)}`} · expected total {Math.round(g.prediction.total)} points (incl. overtime)</span>
    <span className="mt-card-limit">{sel?.reason??g.limitation??'Estimate only: no validated market qualifies yet.'}</span></span>;
  }
