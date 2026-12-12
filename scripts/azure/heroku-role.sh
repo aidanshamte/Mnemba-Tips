@@ -1,0 +1,42 @@
+#!/bin/sh
+# Heroku process roles (heroku.yml web + Heroku Scheduler one-off dynos).
+#   sh scripts/azure/heroku-role.sh web|update-0|update-1|update-2|import
+# Heroku config vars are app-wide; Azure gave each workload its own environment. Each role here keeps exactly the
+# variables that workload had on Azure and removes the rest, so (for example) the web process never holds the
+# OpenAI/Gemini keys or the email settings: visitors cannot trigger provider or AI calls.
+# Scheduler offers hourly/daily slots only: update-1 ("20 */3 * * *") is scheduled hourly at :20 and exits unless
+# the UTC hour is a multiple of 3; update-2 ("40 3 * * *") is scheduled daily. Every scheduled run still takes the
+# advisory lock in job.mjs, so two runs never overlap.
+set -eu
+role="${1:?usage: heroku-role.sh web|update-0|update-1|update-2|import}"
+drop() { for v in "$@"; do unset "$v" 2>/dev/null || true; done; }
+AI="OPENAI_API_KEY OPENAI_ENABLED OPENAI_MODEL OPENAI_BUDGET_USD OPENAI_DAILY_BUDGET_USD OPENAI_BATCH_SIZE OPENAI_MAX_SEARCHES_PER_REQUEST OPENAI_MAX_REQUESTS_PER_RUN AI_SHADOW_OPENAI_MODEL AI_SHADOW_PER_RUN"
+GEMINI="GEMINI_API_KEY GEMINI_ENABLED GEMINI_PAID_USAGE_ALLOWED GEMINI_DAILY_REQUEST_LIMIT GEMINI_MODEL"
+MAIL="MNEMBA_REPORT_RECIPIENTS MNEMBA_EMAIL_ENDPOINT MNEMBA_EMAIL_SENDER MNEMBA_EMAIL_CLIENT_ID MNEMBA_PUBLIC_URL"
+BDL_JOB="MNEMBA_BDL_CUTOFF MNEMBA_BDL_COMPUTE_HOURS"
+# TheStatsAPI: the trial quota is exhausted; the key is kept in config for the record only, never in a process.
+unset NODE_OPTIONS MNEMBA_JOB_CRON THESTATSAPI_API_KEY 2>/dev/null || true
+case "$role" in
+  web)
+    drop $AI $GEMINI $MAIL $BDL_JOB
+    export HOSTNAME=0.0.0.0
+    exec node scripts/azure/start.mjs ;;
+  update-0)
+    drop $GEMINI $BDL_JOB
+    export MNEMBA_JOB_CRON='0 * * * *' NODE_OPTIONS=--max-old-space-size=1024
+    exec node scripts/azure/job.mjs ;;
+  update-1)
+    h=$(date -u +%H); h=${h#0}
+    if [ $((h % 3)) -ne 0 ]; then echo "mnemba_role {\"role\":\"update-1\",\"state\":\"not-due\",\"hourUtc\":$h}"; exit 0; fi
+    drop $AI $MAIL $BDL_JOB BALLDONTLIE_API_KEY
+    export MNEMBA_JOB_CRON='20 */3 * * *'
+    exec node scripts/azure/job.mjs ;;
+  update-2)
+    drop $AI $GEMINI $MAIL $BDL_JOB BALLDONTLIE_API_KEY
+    export MNEMBA_JOB_CRON='40 3 * * *'
+    exec node scripts/azure/job.mjs ;;
+  import)
+    drop $AI $GEMINI $MAIL MNEMBA_INTERNAL_TOKEN MNEMBA_LIVESCORE_ENABLED MNEMBA_ENABLE_UPDATES MNEMBA_SCHEMA_MANAGED MNEMBA_RUNTIME_MODE
+    exec node scripts/azure/bdl-scheduled.mjs ;;
+  *) echo "unknown role: $role" >&2; exit 2 ;;
+esac

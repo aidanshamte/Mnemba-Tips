@@ -21,6 +21,8 @@
 # misc
 .DS_Store
 *.pem
+# Public CA certificates only (Amazon RDS trust bundle for Heroku Postgres TLS verification); no keys.
+!config/rds-global-bundle.pem
 
 # debug
 npm-debug.log*

@@ -1,2 +1,4 @@
 # Migration exports are compared byte-for-byte with the runtime source; keep LF on every platform.
 *.sql text eol=lf
+# Shell scripts run inside Linux containers (Heroku/Azure); CRLF would break them.
+*.sh text eol=lf
