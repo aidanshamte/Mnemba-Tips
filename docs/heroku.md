@@ -25,10 +25,12 @@ each workload's former variables and removes the rest (tested in `tests/system/h
 
 - `web`: no OpenAI/Gemini keys or settings, no email settings, no job schedule. Visitors cannot cause AI or provider
   calls beyond what the Azure web process could.
-- `update-0`: OpenAI (research + AI shadow, with the same budgets), email settings, BALLDONTLIE; heap 1024 MB.
+- `update-0`: OpenAI (research + AI shadow, with the same budgets), email settings, BALLDONTLIE; heap 320 MB with
+  8 MB semi-spaces (see Memory).
 - `update-1`: Gemini only (no OpenAI, no email, no BALLDONTLIE).
 - `update-2`: neither.
 - `import`: BALLDONTLIE collector only (with its cutoff and compute cap).
+- Every role: `MALLOC_ARENA_MAX=2`.
 - No role receives `THESTATSAPI_API_KEY` (trial quota exhausted; kept in config for the record only).
 
 ### Config inventory (names only — never commit values)
@@ -42,9 +44,29 @@ Settings: `MNEMBA_DATABASE_SCHEMA=production_snapshot`, `MNEMBA_SCHEMA_MANAGED=1
 `MNEMBA_REPORT_RECIPIENTS`, `MNEMBA_EMAIL_SENDER`, `MNEMBA_EMAIL_CLIENT_ID`, `MNEMBA_PUBLIC_URL`,
 `MNEMBA_PG_CA_FILE=/app/config/rds-global-bundle.pem`, `MNEMBA_PG_POOL_MAX=4`.
 
-`MNEMBA_EMAIL_ENDPOINT` is intentionally **not set**: the Azure Communication Services sender authenticated with an
-Azure managed identity, which Heroku does not have. Reports are still generated and stored every night; delivery is
-recorded as `not-configured` (no attempts are used up) until a sender is chosen.
+### Email (Resend free plan)
+
+Azure Communication Services authenticated with an Azure managed identity, which Heroku does not have. On Heroku the
+report and alerts use Resend's HTTP API (`MNEMBA_EMAIL_PROVIDER=resend`, key in `RESEND_API_KEY`, hourly role only).
+Free plan: 100 emails/day and 3,000/month, no overage billing (sends pause at the limit). Our volume is two recipients:
+one report per day plus rare alerts.
+
+Guarantees are unchanged: one delivery row per report and recipient; a deterministic `Idempotency-Key` per message
+(Resend returns the original response for a repeat within 24 h instead of sending again); accepted messages are
+followed to a final status (`last_event`) and never resubmitted; bounces, complaints and suppressions are recorded and
+not retried; one-click `List-Unsubscribe` headers and a visible stop link; opted-out addresses are skipped.
+
+Owner setup (no payment):
+1. Create a free Resend account and add the domain `notify.aidanshamte.me` (the existing sender domain).
+2. At Namecheap (Advanced DNS for aidanshamte.me), add exactly the records Resend shows: a DKIM `TXT` record at
+   `resend._domainkey.notify`, and for the return path an `MX` and a `TXT` (SPF) record at `send.notify`. These are new
+   host names, so the existing Azure records on `notify` and the apex `MX` (Namecheap email forwarding) stay as they are.
+3. When Resend shows the domain as verified, create an API key with "Sending access" only and set it yourself:
+   `heroku config:set RESEND_API_KEY=… MNEMBA_EMAIL_PROVIDER=resend -a mnemba-tips` (never paste it anywhere else).
+4. `MNEMBA_EMAIL_SENDER` stays `reports@notify.aidanshamte.me`; `MNEMBA_REPORT_RECIPIENTS` keeps the approved
+   recipients.
+
+Without a key, reports are still generated and stored every night and delivery is recorded as `not-configured`.
 
 ### Database TLS
 
@@ -54,6 +76,27 @@ https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem). Verification
 
 Connection budget: 20. Each process uses at most `MNEMBA_PG_POOL_MAX=4` (web server, live worker, one scheduled job,
 the collector: at most 16).
+
+## Memory (Basic dynos, 512 MB)
+
+Measured on 2026-12-12 on a Basic one-off dyno against a full production copy, with every stage due and outbound
+requests blocked. Each run logs one `mnemba_stage_mem` line per stage (RSS, heap, external, sampled peak, retained
+heap, database statements, rows and time) and a `mnemba_run_mem` summary.
+
+| Run | Before | After |
+|---|---|---|
+| Hourly (`update-0`) | killed at 1,041 MB (R15) in `models` | peak 337 MB |
+
+Causes and fixes (results verified identical on the full copy):
+- `captureMemo` read all 383,939 fixture claims (621 MB of JSON) in one result. The same query now streams through a
+  read-only server-side cursor (`Store.iterate`). Its row order is part of the result (deduplication keeps the first of
+  equally ranked records), so never add an `ORDER BY` there.
+- `grade()` loaded every forecast with its payload and fixture payload at once. It now works in chunks of 500 in the
+  same priority order.
+- `coverageMatrix` parsed all 89,550 fixture payloads. It now streams them and keeps only the match groups it reports.
+
+The web dyno (Next server + live worker, worker heap 256 MB) used 325 MB median and 405 MB maximum on Azure over
+2026-12-09..12 (one replica, 5-minute samples).
 
 ## Deploying
 
