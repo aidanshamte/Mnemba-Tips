@@ -16,6 +16,8 @@ MAIL="MNEMBA_REPORT_RECIPIENTS MNEMBA_EMAIL_ENDPOINT MNEMBA_EMAIL_SENDER MNEMBA_
 BDL_JOB="MNEMBA_BDL_CUTOFF MNEMBA_BDL_COMPUTE_HOURS"
 # TheStatsAPI: the trial quota is exhausted; the key is kept in config for the record only, never in a process.
 unset NODE_OPTIONS MNEMBA_JOB_CRON THESTATSAPI_API_KEY 2>/dev/null || true
+# Basic dynos have 512 MB. Fewer glibc malloc arenas keep native memory compact (measured with the hourly job).
+export MALLOC_ARENA_MAX=2
 case "$role" in
   web)
     drop $AI $GEMINI $MAIL $BDL_JOB
@@ -23,7 +25,10 @@ case "$role" in
     exec node scripts/azure/start.mjs ;;
   update-0)
     drop $GEMINI $BDL_JOB
-    export MNEMBA_JOB_CRON='0 * * * *' NODE_OPTIONS=--max-old-space-size=1024
+    # Measured 2026-12-12 on a Basic dyno, every stage due, production-sized data: peak RSS 337 MB, heap peak ~200 MB.
+    # The 320 MB heap cap leaves GC headroom while keeping RSS well under the 512 MB quota; a smaller young generation
+    # (8 MB semi-spaces) trims RSS without changing any computation.
+    export MNEMBA_JOB_CRON='0 * * * *' NODE_OPTIONS='--max-old-space-size=320 --max-semi-space-size=8'
     exec node scripts/azure/job.mjs ;;
   update-1)
     h=$(date -u +%H); h=${h#0}

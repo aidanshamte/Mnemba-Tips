@@ -36,7 +36,7 @@ test('only the hourly role holds the email transport key', () => {
 
 test('update roles keep exactly their Azure job environment', () => {
   const u0 = run('update-0').env;
-  assert.equal(u0.MNEMBA_JOB_CRON, '0 * * * *'); assert.equal(u0.NODE_OPTIONS, '--max-old-space-size=1024');
+  assert.equal(u0.MNEMBA_JOB_CRON, '0 * * * *'); assert.equal(u0.NODE_OPTIONS, '--max-old-space-size=320 --max-semi-space-size=8'); assert.equal(u0.MALLOC_ARENA_MAX, '2');
   for (const k of ['OPENAI_API_KEY', 'MNEMBA_REPORT_RECIPIENTS', 'BALLDONTLIE_API_KEY']) assert.ok(k in u0, k);
   assert.ok(!('GEMINI_API_KEY' in u0));
   const u1 = run('update-1', '21').env;
