@@ -34,11 +34,11 @@ case "$role" in
     h=$(date -u +%H); h=${h#0}
     if [ $((h % 3)) -ne 0 ]; then echo "mnemba_role {\"role\":\"update-1\",\"state\":\"not-due\",\"hourUtc\":$h}"; exit 0; fi
     drop $AI $MAIL $BDL_JOB BALLDONTLIE_API_KEY
-    export MNEMBA_JOB_CRON='20 */3 * * *'
+    export MNEMBA_JOB_CRON='20 */3 * * *' NODE_OPTIONS='--max-old-space-size=320 --max-semi-space-size=8'
     exec node scripts/azure/job.mjs ;;
   update-2)
     drop $AI $GEMINI $MAIL $BDL_JOB BALLDONTLIE_API_KEY
-    export MNEMBA_JOB_CRON='40 3 * * *'
+    export MNEMBA_JOB_CRON='40 3 * * *' NODE_OPTIONS='--max-old-space-size=320 --max-semi-space-size=8'
     exec node scripts/azure/job.mjs ;;
   import)
     drop $AI $GEMINI $MAIL MNEMBA_INTERNAL_TOKEN MNEMBA_LIVESCORE_ENABLED MNEMBA_ENABLE_UPDATES MNEMBA_SCHEMA_MANAGED MNEMBA_RUNTIME_MODE

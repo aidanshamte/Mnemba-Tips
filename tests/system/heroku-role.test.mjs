@@ -41,9 +41,11 @@ test('update roles keep exactly their Azure job environment', () => {
   assert.ok(!('GEMINI_API_KEY' in u0));
   const u1 = run('update-1', '21').env;
   assert.equal(u1.MNEMBA_JOB_CRON, '20 */3 * * *');
-  assert.ok('GEMINI_API_KEY' in u1); for (const k of ['OPENAI_API_KEY', 'MNEMBA_REPORT_RECIPIENTS', 'BALLDONTLIE_API_KEY', 'NODE_OPTIONS']) assert.ok(!(k in u1), k);
+  assert.ok('GEMINI_API_KEY' in u1); for (const k of ['OPENAI_API_KEY', 'MNEMBA_REPORT_RECIPIENTS', 'BALLDONTLIE_API_KEY']) assert.ok(!(k in u1), k);
+  assert.equal(u1.NODE_OPTIONS, '--max-old-space-size=320 --max-semi-space-size=8');
   const u2 = run('update-2').env;
   assert.equal(u2.MNEMBA_JOB_CRON, '40 3 * * *'); for (const k of ['OPENAI_API_KEY', 'GEMINI_API_KEY', 'BALLDONTLIE_API_KEY', 'MNEMBA_REPORT_RECIPIENTS']) assert.ok(!(k in u2), k);
+  assert.equal(u2.NODE_OPTIONS, '--max-old-space-size=320 --max-semi-space-size=8');
   const im = run('import').env;
   assert.equal(im.SCRIPT, 'scripts/azure/bdl-scheduled.mjs'); assert.equal(im.MNEMBA_BDL_CUTOFF, '2026-12-14T12:00:00Z');
   for (const k of ['OPENAI_API_KEY', 'GEMINI_API_KEY', 'MNEMBA_INTERNAL_TOKEN', 'MNEMBA_ENABLE_UPDATES']) assert.ok(!(k in im), k);

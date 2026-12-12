@@ -27,8 +27,8 @@ each workload's former variables and removes the rest (tested in `tests/system/h
   calls beyond what the Azure web process could.
 - `update-0`: OpenAI (research + AI shadow, with the same budgets), email settings, BALLDONTLIE; heap 320 MB with
   8 MB semi-spaces (see Memory).
-- `update-1`: Gemini only (no OpenAI, no email, no BALLDONTLIE).
-- `update-2`: neither.
+- `update-1`: Gemini only (no OpenAI, no email, no BALLDONTLIE); heap 320 MB, 8 MB semi-spaces.
+- `update-2`: neither; heap 320 MB, 8 MB semi-spaces.
 - `import`: BALLDONTLIE collector only (with its cutoff and compute cap).
 - Every role: `MALLOC_ARENA_MAX=2`.
 - No role receives `THESTATSAPI_API_KEY` (trial quota exhausted; kept in config for the record only).
