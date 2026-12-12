@@ -91,5 +91,8 @@ The December 2026 migration archive (NDJSON, every table, verified row counts) r
 | Scheduled runs (≈ 4 min/h hourly job, short 3-hourly/daily runs, collector) | ≈ $1–3 |
 | **Total** | **≈ $17–19** |
 
-Paid from the GitHub Student credit ($312, expiring 2028-11-30), so at this rate it lasts about 16 months.
+The GitHub Student credit covers **at most $13 per month** for 24 months (to 2028-11-30). Unused credit does not
+roll over, and usage above $13 in a month is charged to the card (heroku.com/github-students,
+help.heroku.com/Z3RHNRHD). At ≈ $17–19/month the out-of-pocket cost is ≈ $4–6/month; the fixed part alone (Basic
+web $7 + Essential-1 $9 = $16) already exceeds $13.
 Check usage with `heroku ps -a mnemba-tips` and the billing page.

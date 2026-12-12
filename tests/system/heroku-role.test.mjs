@@ -8,7 +8,7 @@ import {join} from 'node:path';
 
 const ALL = {OPENAI_API_KEY: 'x', OPENAI_ENABLED: 'true', AI_SHADOW_PER_RUN: '2', GEMINI_API_KEY: 'x', GEMINI_ENABLED: 'true', MNEMBA_REPORT_RECIPIENTS: 'a@b.c',
   MNEMBA_EMAIL_SENDER: 'r@b.c', MNEMBA_PUBLIC_URL: 'https://x', BALLDONTLIE_API_KEY: 'x', FIVE_DOLLAR_FOOTBALL_API_KEY: 'x', MNEMBA_INTERNAL_TOKEN: 'x',
-  MNEMBA_BDL_CUTOFF: '2026-12-14T12:00:00Z', MNEMBA_BDL_COMPUTE_HOURS: '150', MNEMBA_ENABLE_UPDATES: '1', DATABASE_URL: 'postgres://h/db', NODE_OPTIONS: '--x', MNEMBA_JOB_CRON: 'stale', THESTATSAPI_API_KEY: 'x'};
+  MNEMBA_BDL_CUTOFF: '2026-12-14T12:00:00Z', MNEMBA_BDL_COMPUTE_HOURS: '150', MNEMBA_ENABLE_UPDATES: '1', DATABASE_URL: 'postgres://h/db', NODE_OPTIONS: '--x', MNEMBA_JOB_CRON: 'stale', THESTATSAPI_API_KEY: 'x', RESEND_API_KEY: 're_test', MNEMBA_EMAIL_PROVIDER: 'resend'};
 
 function run(role, date = null) {
   const dir = mkdtempSync(join(tmpdir(), 'role-'));
@@ -27,6 +27,11 @@ test('web role: no AI keys, no email settings, no job schedule; binds all interf
   for (const k of ['OPENAI_API_KEY', 'OPENAI_ENABLED', 'AI_SHADOW_PER_RUN', 'GEMINI_API_KEY', 'MNEMBA_REPORT_RECIPIENTS', 'MNEMBA_EMAIL_SENDER', 'MNEMBA_JOB_CRON', 'NODE_OPTIONS', 'MNEMBA_BDL_CUTOFF']) assert.ok(!(k in env), k);
   for (const k of ['BALLDONTLIE_API_KEY', 'FIVE_DOLLAR_FOOTBALL_API_KEY', 'MNEMBA_INTERNAL_TOKEN', 'DATABASE_URL']) assert.ok(k in env, k);
   assert.equal(env.HOSTNAME, '0.0.0.0');
+});
+
+test('only the hourly role holds the email transport key', () => {
+  assert.equal(run('update-0').env.RESEND_API_KEY, 're_test');
+  for (const role of ['web', 'update-1', 'update-2', 'import']) { const {env} = run(role); assert.ok(!('RESEND_API_KEY' in env) && !('MNEMBA_EMAIL_PROVIDER' in env), role); }
 });
 
 test('update roles keep exactly their Azure job environment', () => {
