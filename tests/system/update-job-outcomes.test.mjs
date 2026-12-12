@@ -99,8 +99,8 @@ test('football-sync lease held throughout: sync defers, scheduler retries, recor
     let waits = 0;
     const run = await runScheduled({cron: '0 * * * *', scheduledTime: NOW}, {DB: db}, {now: () => NOW, service, leaseWait: async () => { waits++; }});
     assert.equal(waits, 8, 'bounded retries before deferring');
-    // The daily report (first stage) has its own lease and still runs; the football stages defer as before.
-    assert.deepEqual(run.results.map(r => [r.job, r.state]), [['daily-report', 'success'], ['fixtures', 'deferred']]);
+    // The daily report and the cost watch have no football-sync lease and still run; the football stages defer as before.
+    assert.deepEqual(run.results.map(r => [r.job, r.state]), [['daily-report', 'success'], ['cost-watch', 'success'], ['fixtures', 'deferred']]);
     assert.equal(run.state, 'partial');
     assert.equal((await store.one('SELECT state FROM cron_runs WHERE scheduled_at=?', NOW)).state, 'partial');
   } finally { sqlite.close(); }
@@ -115,7 +115,8 @@ test('brief football-sync contention (live worker tick) is waited out and later 
       leaseWait: async () => { waits++; if (waits === 1) await store.unlock('football-sync', holder); }});
     assert.equal(waits, 1);
     assert.equal(run.results[0].job, 'daily-report', 'the report runs first, without the football-sync lease');
-    assert.equal(run.results[1].job, 'fixtures'); assert.notEqual(run.results[1].state, 'deferred');
+    assert.equal(run.results[1].job, 'cost-watch');
+    assert.equal(run.results[2].job, 'fixtures'); assert.notEqual(run.results[2].state, 'deferred');
     assert.ok(run.results.length > 1, 'remaining jobs ran after the lease was released');
     assert.ok(!run.results.some(r => r.state === 'deferred'));
   } finally { sqlite.close(); }
@@ -128,8 +129,8 @@ test('scheduler continues after empty and degraded jobs and reports the run as p
     const calls = [];
     const service = {initialize: async () => {}, sync: async j => { calls.push(j); return {outcome: outcomes[j], complete: true}; }};
     const run = await runScheduled({cron: '0 * * * *', scheduledTime: NOW}, {DB: db}, {now: () => NOW, service});
-    assert.deepEqual(calls, ['daily-report', 'fixtures', 'results', 'team-profiles', 'watchdog', 'research', 'models', 'analysis-states', 'fivedollar', 'identity-link', 'basketball', 'snapshots', 'ai-shadow', 'media']);
-    assert.deepEqual(run.results.map(r => r.state), ['success', 'empty', 'degraded', 'success', 'success', 'success', 'success', 'success', 'success', 'success', 'success', 'success', 'success', 'success']);
+    assert.deepEqual(calls, ['daily-report', 'cost-watch', 'fixtures', 'results', 'team-profiles', 'watchdog', 'research', 'models', 'analysis-states', 'fivedollar', 'identity-link', 'basketball', 'snapshots', 'ai-shadow', 'media']);
+    assert.deepEqual(run.results.map(r => r.state), ['success', 'success', 'empty', 'degraded', 'success', 'success', 'success', 'success', 'success', 'success', 'success', 'success', 'success', 'success', 'success']);
     assert.equal(run.state, 'partial');
     const all = await runScheduled({cron: '0 * * * *', scheduledTime: NOW + 3600000}, {DB: db}, {now: () => NOW, service: {initialize: async () => {}, sync: async () => ({outcome: 'success', complete: true})}});
     assert.equal(all.state, 'success');

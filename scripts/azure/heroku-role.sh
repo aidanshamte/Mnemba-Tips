@@ -12,8 +12,10 @@ role="${1:?usage: heroku-role.sh web|update-0|update-1|update-2|import}"
 drop() { for v in "$@"; do unset "$v" 2>/dev/null || true; done; }
 AI="OPENAI_API_KEY OPENAI_ENABLED OPENAI_MODEL OPENAI_BUDGET_USD OPENAI_DAILY_BUDGET_USD OPENAI_BATCH_SIZE OPENAI_MAX_SEARCHES_PER_REQUEST OPENAI_MAX_REQUESTS_PER_RUN AI_SHADOW_OPENAI_MODEL AI_SHADOW_PER_RUN"
 GEMINI="GEMINI_API_KEY GEMINI_ENABLED GEMINI_PAID_USAGE_ALLOWED GEMINI_DAILY_REQUEST_LIMIT GEMINI_MODEL"
-MAIL="MNEMBA_REPORT_RECIPIENTS MNEMBA_EMAIL_ENDPOINT MNEMBA_EMAIL_SENDER MNEMBA_EMAIL_CLIENT_ID MNEMBA_PUBLIC_URL MNEMBA_EMAIL_PROVIDER RESEND_API_KEY"
+MAIL="MNEMBA_REPORT_RECIPIENTS MNEMBA_COST_ALERT_RECIPIENT MNEMBA_BUDGET_CENTS MNEMBA_EMAIL_ENDPOINT MNEMBA_EMAIL_SENDER MNEMBA_EMAIL_CLIENT_ID MNEMBA_PUBLIC_URL MNEMBA_EMAIL_PROVIDER RESEND_API_KEY"
 BDL_JOB="MNEMBA_BDL_CUTOFF MNEMBA_BDL_COMPUTE_HOURS"
+# Resend webhook signing secret: verifies delivery events in the web process only (it cannot send anything).
+HOOK="RESEND_WEBHOOK_SECRET"
 # TheStatsAPI: the trial quota is exhausted; the key is kept in config for the record only, never in a process.
 unset NODE_OPTIONS MNEMBA_JOB_CRON THESTATSAPI_API_KEY 2>/dev/null || true
 # Basic dynos have 512 MB. Fewer glibc malloc arenas keep native memory compact (measured with the hourly job).
@@ -24,7 +26,7 @@ case "$role" in
     export HOSTNAME=0.0.0.0
     exec node scripts/azure/start.mjs ;;
   update-0)
-    drop $GEMINI $BDL_JOB
+    drop $GEMINI $BDL_JOB $HOOK
     # Measured 2026-12-12 on a Basic dyno, every stage due, production-sized data: peak RSS 337 MB, heap peak ~200 MB.
     # The 320 MB heap cap leaves GC headroom while keeping RSS well under the 512 MB quota; a smaller young generation
     # (8 MB semi-spaces) trims RSS without changing any computation.
@@ -33,15 +35,15 @@ case "$role" in
   update-1)
     h=$(date -u +%H); h=${h#0}
     if [ $((h % 3)) -ne 0 ]; then echo "mnemba_role {\"role\":\"update-1\",\"state\":\"not-due\",\"hourUtc\":$h}"; exit 0; fi
-    drop $AI $MAIL $BDL_JOB BALLDONTLIE_API_KEY
+    drop $AI $MAIL $BDL_JOB $HOOK BALLDONTLIE_API_KEY
     export MNEMBA_JOB_CRON='20 */3 * * *' NODE_OPTIONS='--max-old-space-size=320 --max-semi-space-size=8'
     exec node scripts/azure/job.mjs ;;
   update-2)
-    drop $AI $GEMINI $MAIL $BDL_JOB BALLDONTLIE_API_KEY
+    drop $AI $GEMINI $MAIL $BDL_JOB $HOOK BALLDONTLIE_API_KEY
     export MNEMBA_JOB_CRON='40 3 * * *' NODE_OPTIONS='--max-old-space-size=320 --max-semi-space-size=8'
     exec node scripts/azure/job.mjs ;;
   import)
-    drop $AI $GEMINI $MAIL MNEMBA_INTERNAL_TOKEN MNEMBA_LIVESCORE_ENABLED MNEMBA_ENABLE_UPDATES MNEMBA_SCHEMA_MANAGED MNEMBA_RUNTIME_MODE
+    drop $AI $GEMINI $MAIL $HOOK MNEMBA_INTERNAL_TOKEN MNEMBA_LIVESCORE_ENABLED MNEMBA_ENABLE_UPDATES MNEMBA_SCHEMA_MANAGED MNEMBA_RUNTIME_MODE
     exec node scripts/azure/bdl-scheduled.mjs ;;
   *) echo "unknown role: $role" >&2; exit 2 ;;
 esac

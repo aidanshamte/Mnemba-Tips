@@ -52,19 +52,33 @@ Free plan: 100 emails/day and 3,000/month, no overage billing (sends pause at th
 one report per day plus rare alerts.
 
 Guarantees are unchanged: one delivery row per report and recipient; a deterministic `Idempotency-Key` per message
-(Resend returns the original response for a repeat within 24 h instead of sending again); accepted messages are
-followed to a final status (`last_event`) and never resubmitted; bounces, complaints and suppressions are recorded and
-not retried; one-click `List-Unsubscribe` headers and a visible stop link; opted-out addresses are skipped.
+(Resend returns the original response for a repeat within 24 h instead of sending again); accepted messages are never
+resubmitted; bounces, complaints and suppressions are recorded and not retried; one-click `List-Unsubscribe` headers and
+a visible stop link; opted-out addresses are skipped.
+
+Least privilege: the hourly job holds a **Sending access** key, which can only send, so it never reads status back.
+Final status arrives by **webhook** at `POST /api/email-events`: Resend signs each event (Svix scheme, HMAC-SHA256 over
+`id.timestamp.raw-body`), and the web process verifies it with `RESEND_WEBHOOK_SECRET` (it can verify events, nothing
+else) before reading or writing anything; events older than 5 minutes are rejected. Each message carries its delivery
+row id as the tag `mnemba_delivery`; events are de-duplicated by `svix-id`; a later or out-of-order event never
+downgrades a final state (delivered < failed < suppressed). Permanent bounces, complaints and suppressions add the
+recipient to the suppression list; temporary bounces are recorded as failed and not resent. Only event types and
+bounce classes are stored, never addresses or content. Without a final event within 24 h a delivery becomes
+`unconfirmed` (never resent).
 
 Owner setup (no payment):
 1. Create a free Resend account and add the domain `notify.aidanshamte.me` (the existing sender domain).
 2. At Namecheap (Advanced DNS for aidanshamte.me), add exactly the records Resend shows: a DKIM `TXT` record at
    `resend._domainkey.notify`, and for the return path an `MX` and a `TXT` (SPF) record at `send.notify`. These are new
    host names, so the existing Azure records on `notify` and the apex `MX` (Namecheap email forwarding) stay as they are.
-3. When Resend shows the domain as verified, create an API key with "Sending access" only and set it yourself:
-   `heroku config:set RESEND_API_KEY=… MNEMBA_EMAIL_PROVIDER=resend -a mnemba-tips` (never paste it anywhere else).
-4. `MNEMBA_EMAIL_SENDER` stays `reports@notify.aidanshamte.me`; `MNEMBA_REPORT_RECIPIENTS` keeps the approved
-   recipients.
+3. When Resend shows the domain as verified, create an API key with "Sending access" only, restricted to that domain.
+4. In Resend → Webhooks, add the endpoint `https://aidanshamte.me/api/email-events` with the events `email.sent`,
+   `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed`, `email.suppressed`,
+   and copy its signing secret (`whsec_…`).
+5. Set both yourself (never paste them anywhere else):
+   `heroku config:set RESEND_API_KEY=… RESEND_WEBHOOK_SECRET=… MNEMBA_EMAIL_PROVIDER=resend -a mnemba-tips`
+6. `MNEMBA_EMAIL_SENDER` stays `reports@notify.aidanshamte.me`; `MNEMBA_REPORT_RECIPIENTS` keeps the approved
+   recipients; `MNEMBA_COST_ALERT_RECIPIENT` is the owner's address for cost alerts only.
 
 Without a key, reports are still generated and stored every night and delivery is recorded as `not-configured`.
 
@@ -126,16 +140,28 @@ The December 2026 migration archive (NDJSON, every table, verified row counts) r
 
 ## Costs (December 2026 prices)
 
+Approved by the owner on 2026-12-12: at most **$19.35/month** in total. No Standard dynos, no other paid services.
+
 | Item | Monthly |
 |---|---|
 | Web dyno, Basic | $7.00 |
 | Heroku Postgres Essential-1 | $9.00 |
-| Scheduler | free (one-off dyno time billed per second at the Basic rate) |
-| Scheduled runs (≈ 4 min/h hourly job, short 3-hourly/daily runs, collector) | ≈ $1–3 |
-| **Total** | **≈ $17–19** |
+| Scheduler | free (one-off dyno time billed per second at the Basic rate, $7/720 h) |
+| Scheduled jobs (hourly ≈ 3–4 min, 3-hourly, daily; measured) | ≈ $0.55 |
+| BALLDONTLIE historical collector (≈ 24 min/h until the trial cutoff, 2026-12-14) | ≈ $2.80 while it runs |
+| **Total** | **≈ $19.35 with the collector; ≈ $16.55 after it stops** |
 
 The GitHub Student credit covers **at most $13 per month** for 24 months (to 2028-11-30). Unused credit does not
 roll over, and usage above $13 in a month is charged to the card (heroku.com/github-students,
-help.heroku.com/Z3RHNRHD). At ≈ $17–19/month the out-of-pocket cost is ≈ $4–6/month; the fixed part alone (Basic
-web $7 + Essential-1 $9 = $16) already exceeds $13.
+help.heroku.com/Z3RHNRHD). Out of pocket: ≈ $6.35/month with the collector, ≈ $3.55/month after it stops. The fixed
+part alone (Basic web $7 + Essential-1 $9 = $16) exceeds $13.
+
+**Cost watch** (`lib/football/cost-watch.mjs`, stage `cost-watch` in the hourly job, once a day): projects the month
+from the fixed plans plus one-off dyno time measured from `cron_runs` and `bdl_ops_runs` (plus a boot allowance per
+scheduler start), and emails `MNEMBA_COST_ALERT_RECIPIENT` once per month when the projection reaches 95% of
+`MNEMBA_BUDGET_CENTS` (default 1935) and again if it exceeds it. It changes nothing else. Its latest result is in the
+`cost-watch:status` cache row. Heroku's invoice remains authoritative.
+
+**Collector end:** the collector stops collecting at its stored cutoff (2026-12-14 12:00 UTC); the next run normalises
+what is left (`bdl_ops_runs`). After that run, delete the `import` Scheduler entry. Every collected record stays.
 Check usage with `heroku ps -a mnemba-tips` and the billing page.
