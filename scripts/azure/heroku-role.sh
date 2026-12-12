@@ -23,7 +23,10 @@ export MALLOC_ARENA_MAX=2
 case "$role" in
   web)
     drop $AI $GEMINI $MAIL $BDL_JOB
-    export HOSTNAME=0.0.0.0
+    # Measured 2026-12-12 on a Basic dyno (25 concurrent visitors, 30 live streams, 60 match pages, live worker
+    # ticking, 10 min): uncapped the Next server grew to 330 MB (468 MB for the dyno); with a 200 MB heap and 8 MB
+    # semi-spaces it peaked at 195 MB (338 MB for the dyno) with no errors. The live worker keeps its own 256 MB flag.
+    export HOSTNAME=0.0.0.0 NODE_OPTIONS='--max-old-space-size=200 --max-semi-space-size=8'
     exec node scripts/azure/start.mjs ;;
   update-0)
     drop $GEMINI $BDL_JOB $HOOK

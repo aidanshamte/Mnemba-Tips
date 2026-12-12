@@ -111,6 +111,9 @@ Causes and fixes (results verified identical on the full copy):
 
 The web dyno (Next server + live worker, worker heap 256 MB) used 325 MB median and 405 MB maximum on Azure over
 2026-12-09..12 (one replica, 5-minute samples).
+On a Basic dyno under 25 concurrent visitors, 30 live streams, 60 match pages and the live worker ticking for 10
+minutes (2026-12-12), the uncapped Next server grew to 330 MB (468 MB for the dyno). The web role therefore caps it at
+a 200 MB heap with 8 MB semi-spaces: peak 195 MB for the server, 338 MB for the dyno, all 11,908 requests 200, p95 72 ms.
 
 ## Deploying
 

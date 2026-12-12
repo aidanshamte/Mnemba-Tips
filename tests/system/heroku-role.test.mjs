@@ -24,9 +24,11 @@ function run(role, date = null) {
 test('web role: no AI keys, no email settings, no job schedule; binds all interfaces', () => {
   const {env} = run('web');
   assert.equal(env.SCRIPT, 'scripts/azure/start.mjs');
-  for (const k of ['OPENAI_API_KEY', 'OPENAI_ENABLED', 'AI_SHADOW_PER_RUN', 'GEMINI_API_KEY', 'MNEMBA_REPORT_RECIPIENTS', 'MNEMBA_EMAIL_SENDER', 'MNEMBA_JOB_CRON', 'NODE_OPTIONS', 'MNEMBA_BDL_CUTOFF']) assert.ok(!(k in env), k);
+  for (const k of ['OPENAI_API_KEY', 'OPENAI_ENABLED', 'AI_SHADOW_PER_RUN', 'GEMINI_API_KEY', 'MNEMBA_REPORT_RECIPIENTS', 'MNEMBA_EMAIL_SENDER', 'MNEMBA_JOB_CRON', 'MNEMBA_BDL_CUTOFF']) assert.ok(!(k in env), k);
   for (const k of ['BALLDONTLIE_API_KEY', 'FIVE_DOLLAR_FOOTBALL_API_KEY', 'MNEMBA_INTERNAL_TOKEN', 'DATABASE_URL']) assert.ok(k in env, k);
   assert.equal(env.HOSTNAME, '0.0.0.0');
+  // App-wide NODE_OPTIONS never leaks in; the web role sets its own measured heap cap.
+  assert.equal(env.NODE_OPTIONS, '--max-old-space-size=200 --max-semi-space-size=8'); assert.equal(env.MALLOC_ARENA_MAX, '2');
 });
 
 test('only the hourly role holds the email transport key', () => {
