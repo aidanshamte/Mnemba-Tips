@@ -1,0 +1,7 @@
+# Heroku container deployment: the same image as Azure (Dockerfile.azure). Scheduled work runs as Heroku Scheduler
+# one-off dynos with `sh scripts/azure/heroku-role.sh <role>` (see docs/heroku.md).
+build:
+  docker:
+    web: Dockerfile.azure
+run:
+  web: sh scripts/azure/heroku-role.sh web
