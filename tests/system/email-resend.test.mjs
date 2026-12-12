@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
 import {database} from '../football-db.mjs';
 import {IntelligenceService} from '../../lib/football/intelligence.mjs';
-import {dailyReportStage, emailConfig, handleResendWebhook, verifyResendSignature, suppressedKey, DELIVERY_TAG} from '../../lib/football/report-delivery.mjs';
+import {dailyReportStage, emailConfig, handleResendWebhook, verifyResendSignature, suppressedKey, DELIVERY_TAG, resendFrom} from '../../lib/football/report-delivery.mjs';
 
 const SECRET = 'whsec_' + Buffer.from('test-only-webhook-secret-0123456789').toString('base64');
 const ENV = {MNEMBA_INTERNAL_TOKEN: 'y'.repeat(40), MNEMBA_EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 're_testkey_123456', MNEMBA_EMAIL_SENDER: 'reports@notify.example.com', MNEMBA_REPORT_RECIPIENTS: 'a@example.com,b@example.com', MNEMBA_PUBLIC_URL: 'https://example.com'};
@@ -45,7 +45,7 @@ test('send: unsubscribe headers, delivery tag, deterministic idempotency key; on
     const p = resend(); const r = await dailyReportStage(w.service, {fetcher: p.fetcher});
     assert.deepEqual(r.email.map(e => e.state), ['provider-accepted', 'provider-accepted']);
     const b = p.calls.bodies[0];
-    assert.equal(b.from, 'reports@notify.example.com');
+    assert.equal(b.from, 'Mnemba Tips <reports@notify.example.com>');
     assert.match(b.headers['List-Unsubscribe'], /^<https:\/\/example\.com\/api\/report-unsubscribe\?r=[0-9a-f]{16}&sig=[0-9a-f]{64}>$/);
     assert.equal(b.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
     assert.match(b.text, /Stop these daily reports/);
@@ -133,4 +133,10 @@ test('resend: a key already used within 24 h (409) is recorded as unconfirmed an
     assert.deepEqual(r.email.map(e => e.state), ['failed', 'failed']);
     assert.equal(r.outcome, 'partial');
   } finally { w2.sqlite.close(); }
+});
+
+test('from header: default display name, configurable, sanitised, or bare address when empty', () => {
+  assert.equal(resendFrom({}, 'reports@notify.example.com'), 'Mnemba Tips <reports@notify.example.com>');
+  assert.equal(resendFrom({MNEMBA_EMAIL_SENDER_NAME: 'Mnemba "Tips" <x>\r\nBcc: a@b.c'}, 'r@n.example'), 'Mnemba Tips xBcc: a@b.c <r@n.example>');
+  assert.equal(resendFrom({MNEMBA_EMAIL_SENDER_NAME: ''}, 'r@n.example'), 'r@n.example');
 });
