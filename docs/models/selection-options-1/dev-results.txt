@@ -1,0 +1,31 @@
+
+=== DEV poisson-temporal-1: 1053 matches, 2026-10-09 → 2026-11-30
+-- Part 1: skill vs DEV base rate (BSS > 0 = model adds information)
+  1x2 (3-way)                                n=1053  BSS 0.042 [0.019, 0.068]  ECE –  freq – meanP –
+  dc:homeOrDraw                              n=1053  BSS 0.053 [0.006, 0.106]  ECE 0.073  freq 70.1% meanP 63.3%
+  dc:homeOrAway                              n=1053  BSS 0.003 [-0.011, 0.010]  ECE 0.014  freq 77.4% meanP 77.1%
+  dc:awayOrDraw                              n=1053  BSS 0.060 [0.037, 0.086]  ECE 0.073  freq 52.5% meanP 59.6%
+  btts:yes                                   n=1053  BSS -0.024 [-0.041, -0.007]  ECE 0.069  freq 53.4% meanP 57.4%
+  total:0.5:over                             n=1053  BSS 0.006 [-0.011, 0.021]  ECE 0.010  freq 93.5% meanP 94.5%
+  total:1.5:over                             n=1053  BSS -0.003 [-0.027, 0.017]  ECE 0.038  freq 76.3% meanP 79.4%
+  total:2.5:over                             n=1053  BSS 0.015 [-0.007, 0.042]  ECE 0.040  freq 55.2% meanP 57.7%
+  total:3.5:over                             n=1053  BSS 0.007 [-0.021, 0.027]  ECE 0.043  freq 33.0% meanP 36.3%
+  tt:home:0.5:over                           n=1053  BSS 0.010 [-0.007, 0.056]  ECE 0.029  freq 78.7% meanP 77.0%
+  tt:home:1.5:over                           n=1053  BSS 0.075 [0.057, 0.114]  ECE 0.041  freq 48.2% meanP 45.3%
+  tt:away:0.5:over                           n=1053  BSS -0.015 [-0.042, 0.003]  ECE 0.080  freq 68.2% meanP 74.9%
+  tt:away:1.5:over                           n=1053  BSS 0.009 [-0.032, 0.062]  ECE 0.089  freq 33.9% meanP 42.5%
+  correct score (top vs always 1-0)          n=1053  hit 10.9% vs base 10.3%  lift 0.007 [-0.025, 0.024]
+-- Part 2: strategies
+  S0_most_likely_all     cover 100.0% n=1053  hit 96.4%  expected 97.3%  base 93.0%  lift 0.033 [0.020, 0.040]  ECE 0.009  | total:0.5:over 38%, tt:away:3.5:under 34%, tt:home:3.5:under 27%
+  S1_totals_1_5_or_2_5   cover 100.0% n=1053  hit 75.9%  expected 79.8%  base 74.8%  lift 0.011 [-0.016, 0.031]  ECE 0.039  | total:1.5:over 95%, total:2.5:under 5%
+  S2_correct_score       cover 100.0% n=1053  hit 10.9%  expected 11.2%  base 8.8%  lift 0.022 [0.000, 0.036]  ECE 0.011  | top score
+  S3_1x2                 cover 100.0% n=1053  hit 51.6%  expected 50.7%  base 39.5%  lift 0.120 [0.093, 0.145]  ECE 0.027  | 1x2:home 55%, 1x2:away 45%, 1x2:draw 0%
+  S4_btts                cover 100.0% n=1053  hit 54.3%  expected 60.4%  base 51.9%  lift 0.024 [-0.006, 0.056]  ECE 0.062  | btts:yes 79%, btts:no 21%
+  S5_contested_band      cover 100.0% n=1053  hit 77.9%  expected 77.6%  base 71.2%  lift 0.066 [0.033, 0.084]  ECE 0.003  | dc:homeOrAway 33%, total:1.5:over 14%, tt:home:0.5:over 12%
+-- S6 value threshold search (DEV, opening odds)
+  T=0.00 bets 425/501  hit 30.1%  ROI open -10.9% [-22.4%, 10.9%]  ROI close -12.1%  home 138 draw 3 away 284
+  T=0.05 bets 375/501  hit 27.2%  ROI open -17.1% [-31.1%, 7.6%]  ROI close -17.5%  home 116 draw 1 away 258
+  T=0.10 bets 326/501  hit 26.4%  ROI open -18.0% [-35.2%, -1.9%]  ROI close -18.8%  home 92 draw 0 away 234
+  T=0.15 bets 285/501  hit 23.5%  ROI open -23.6% [-34.2%, -4.5%]  ROI close -24.5%  home 80 draw 0 away 205
+  T=0.20 bets 250/501  hit 20.4%  ROI open -29.4% [-48.9%, -6.0%]  ROI close -30.8%  home 69 draw 0 away 181
+  chosen T = 0
