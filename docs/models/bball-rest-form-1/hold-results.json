@@ -1,0 +1,71 @@
+{
+ "study": "bball-rest-form-1",
+ "mode": "held-out",
+ "candidate": {
+  "logLoss": 0.6611,
+  "brier": 0.2328,
+  "accuracy": 0.6273,
+  "marginMae": 12.1877
+ },
+ "features": [
+  "b2b",
+  "rest",
+  "threeInFour",
+  "form"
+ ],
+ "beta": {
+  "b2b": -0.3264,
+  "rest": -0.0163,
+  "threeInFour": -0.0282,
+  "form": 0.0156
+ },
+ "trainRows": 3947,
+ "range": [
+  "2026-10-20",
+  "2026-12-15"
+ ],
+ "featureSummary": {
+  "b2b": {
+   "nonZeroShare": 0.2021,
+   "mean": -0.0026
+  },
+  "rest": {
+   "nonZeroShare": 0.5118,
+   "mean": 0.0997
+  },
+  "threeInFour": {
+   "nonZeroShare": 0.3858,
+   "mean": -0.0499
+  },
+  "form": {
+   "nonZeroShare": 0.811,
+   "mean": 0.3808
+  }
+ },
+ "n": 381,
+ "baseline": {
+  "logLoss": 0.6679,
+  "brier": 0.2351,
+  "accuracy": 0.622,
+  "marginMae": 12.198
+ },
+ "pairedLogLossDiff": {
+  "mean": -0.0068,
+  "ci95": [
+   -0.016,
+   0.0028
+  ]
+ },
+ "pairedMarginAbsErrorDiff": {
+  "mean": -0.0104,
+  "ci95": [
+   -0.1726,
+   0.143
+  ]
+ },
+ "criteria": {
+  "logLossCiBelowZero": false,
+  "marginMaeNotWorse": true
+ },
+ "passed": false
+}

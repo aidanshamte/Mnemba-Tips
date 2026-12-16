@@ -1,0 +1,268 @@
+{
+ "study": "bball-rest-form-1",
+ "mode": "development",
+ "seasonsRead": [
+  2023,
+  2024,
+  2025
+ ],
+ "folds": {
+  "2024": {
+   "trainRows": 1304,
+   "testRows": 1321,
+   "featureSummary": {
+    "b2b": {
+     "nonZeroShare": 0.2332,
+     "mean": -0.0061
+    },
+    "rest": {
+     "nonZeroShare": 0.4739,
+     "mean": 0.0939
+    },
+    "threeInFour": {
+     "nonZeroShare": 0.3876,
+     "mean": -0.0424
+    },
+    "form": {
+     "nonZeroShare": 0.9455,
+     "mean": 0.364
+    }
+   },
+   "candidates": {
+    "C1": {
+     "beta": {
+      "b2b": -0.4987,
+      "rest": -0.0676,
+      "threeInFour": 0.0613
+     },
+     "n": 1321,
+     "baseline": {
+      "logLoss": 0.6272,
+      "brier": 0.2187,
+      "accuracy": 0.6465,
+      "marginMae": 11.4563
+     },
+     "candidate": {
+      "logLoss": 0.6233,
+      "brier": 0.217,
+      "accuracy": 0.6457,
+      "marginMae": 11.4308
+     },
+     "pairedLogLossDiff": {
+      "mean": -0.0039,
+      "ci95": [
+       -0.009,
+       0.0012
+      ]
+     },
+     "pairedMarginAbsErrorDiff": {
+      "mean": -0.0255,
+      "ci95": [
+       -0.1121,
+       0.0673
+      ]
+     }
+    },
+    "C2": {
+     "beta": {
+      "form": 0.0071
+     },
+     "n": 1321,
+     "baseline": {
+      "logLoss": 0.6272,
+      "brier": 0.2187,
+      "accuracy": 0.6465,
+      "marginMae": 11.4563
+     },
+     "candidate": {
+      "logLoss": 0.6266,
+      "brier": 0.2183,
+      "accuracy": 0.6442,
+      "marginMae": 11.4557
+     },
+     "pairedLogLossDiff": {
+      "mean": -0.0006,
+      "ci95": [
+       -0.0019,
+       0.0006
+      ]
+     },
+     "pairedMarginAbsErrorDiff": {
+      "mean": -0.0005,
+      "ci95": [
+       -0.0236,
+       0.0228
+      ]
+     }
+    },
+    "C3": {
+     "beta": {
+      "b2b": -0.4998,
+      "rest": -0.0647,
+      "threeInFour": 0.0614,
+      "form": 0.0077
+     },
+     "n": 1321,
+     "baseline": {
+      "logLoss": 0.6272,
+      "brier": 0.2187,
+      "accuracy": 0.6465,
+      "marginMae": 11.4563
+     },
+     "candidate": {
+      "logLoss": 0.6226,
+      "brier": 0.2166,
+      "accuracy": 0.6488,
+      "marginMae": 11.4326
+     },
+     "pairedLogLossDiff": {
+      "mean": -0.0046,
+      "ci95": [
+       -0.0098,
+       0.0007
+      ]
+     },
+     "pairedMarginAbsErrorDiff": {
+      "mean": -0.0237,
+      "ci95": [
+       -0.1149,
+       0.0719
+      ]
+     }
+    }
+   }
+  },
+  "2025": {
+   "trainRows": 2625,
+   "testRows": 1322,
+   "featureSummary": {
+    "b2b": {
+     "nonZeroShare": 0.2277,
+     "mean": -0.0083
+    },
+    "rest": {
+     "nonZeroShare": 0.4962,
+     "mean": 0.0825
+    },
+    "threeInFour": {
+     "nonZeroShare": 0.3971,
+     "mean": -0.0219
+    },
+    "form": {
+     "nonZeroShare": 0.9463,
+     "mean": 0.0477
+    }
+   },
+   "candidates": {
+    "C1": {
+     "beta": {
+      "b2b": -0.4591,
+      "rest": -0.0175,
+      "threeInFour": 0.0399
+     },
+     "n": 1322,
+     "baseline": {
+      "logLoss": 0.612,
+      "brier": 0.2108,
+      "accuracy": 0.6755,
+      "marginMae": 11.7508
+     },
+     "candidate": {
+      "logLoss": 0.6145,
+      "brier": 0.2121,
+      "accuracy": 0.6762,
+      "marginMae": 11.771
+     },
+     "pairedLogLossDiff": {
+      "mean": 0.0025,
+      "ci95": [
+       -0.0029,
+       0.0077
+      ]
+     },
+     "pairedMarginAbsErrorDiff": {
+      "mean": 0.0202,
+      "ci95": [
+       -0.0728,
+       0.113
+      ]
+     }
+    },
+    "C2": {
+     "beta": {
+      "form": 0.01
+     },
+     "n": 1322,
+     "baseline": {
+      "logLoss": 0.612,
+      "brier": 0.2108,
+      "accuracy": 0.6755,
+      "marginMae": 11.7508
+     },
+     "candidate": {
+      "logLoss": 0.6099,
+      "brier": 0.2099,
+      "accuracy": 0.6785,
+      "marginMae": 11.7232
+     },
+     "pairedLogLossDiff": {
+      "mean": -0.0022,
+      "ci95": [
+       -0.0039,
+       -0.0004
+      ]
+     },
+     "pairedMarginAbsErrorDiff": {
+      "mean": -0.0276,
+      "ci95": [
+       -0.0608,
+       0.0057
+      ]
+     }
+    },
+    "C3": {
+     "beta": {
+      "b2b": -0.4592,
+      "rest": -0.0149,
+      "threeInFour": 0.0408,
+      "form": 0.0104
+     },
+     "n": 1322,
+     "baseline": {
+      "logLoss": 0.612,
+      "brier": 0.2108,
+      "accuracy": 0.6755,
+      "marginMae": 11.7508
+     },
+     "candidate": {
+      "logLoss": 0.6124,
+      "brier": 0.2112,
+      "accuracy": 0.674,
+      "marginMae": 11.7448
+     },
+     "pairedLogLossDiff": {
+      "mean": 0.0003,
+      "ci95": [
+       -0.0053,
+       0.0059
+      ]
+     },
+     "pairedMarginAbsErrorDiff": {
+      "mean": -0.006,
+      "ci95": [
+       -0.1067,
+       0.0929
+      ]
+     }
+    }
+   }
+  }
+ },
+ "meanDevLogLoss": {
+  "baseline": 0.6196,
+  "C1": 0.6189,
+  "C2": 0.6183,
+  "C3": 0.6175
+ },
+ "choice": "C3"
+}

@@ -1,0 +1,397 @@
+{
+ "generatedFrom": "production basketball_predictions (latest row before tip-off per game and model) + basketball_games finals",
+ "gamesWithProductionForecast": 111,
+ "pairedGames": 41,
+ "range": [
+  "2026-12-09",
+  "2026-12-15"
+ ],
+ "overtimeGamesInPaired": 2,
+ "winner": {
+  "bball-elo-2": {
+   "n": 41,
+   "accuracy": 0.561,
+   "accuracyCi95": [
+    0.4091,
+    0.7129
+   ],
+   "brier": 0.2464,
+   "logLoss": 0.6897,
+   "meanPredictedHome": 0.5596,
+   "observedHomeWinRate": 0.4878,
+   "ece": 0.1125,
+   "calibration": [
+    {
+     "range": "0-0.35",
+     "n": 4,
+     "predicted": 0.3074,
+     "observed": 0.5
+    },
+    {
+     "range": "0.35-0.5",
+     "n": 11,
+     "predicted": 0.44,
+     "observed": 0.3636
+    },
+    {
+     "range": "0.5-0.65",
+     "n": 17,
+     "predicted": 0.5739,
+     "observed": 0.4706
+    },
+    {
+     "range": "0.65-0.8",
+     "n": 4,
+     "predicted": 0.7337,
+     "observed": 0.75
+    },
+    {
+     "range": "0.8-1",
+     "n": 5,
+     "predicted": 0.8363,
+     "observed": 0.6
+    }
+   ],
+   "marginMae": 12.7197,
+   "marginBias": 0.0926
+  },
+  "bball-hca-1": {
+   "n": 41,
+   "accuracy": 0.5854,
+   "accuracyCi95": [
+    0.4346,
+    0.7362
+   ],
+   "brier": 0.2415,
+   "logLoss": 0.6786,
+   "meanPredictedHome": 0.5035,
+   "observedHomeWinRate": 0.4878,
+   "ece": 0.0972,
+   "calibration": [
+    {
+     "range": "0-0.35",
+     "n": 6,
+     "predicted": 0.2784,
+     "observed": 0.5
+    },
+    {
+     "range": "0.35-0.5",
+     "n": 18,
+     "predicted": 0.4333,
+     "observed": 0.3889
+    },
+    {
+     "range": "0.5-0.65",
+     "n": 9,
+     "predicted": 0.5653,
+     "observed": 0.5556
+    },
+    {
+     "range": "0.65-0.8",
+     "n": 6,
+     "predicted": 0.7377,
+     "observed": 0.5
+    },
+    {
+     "range": "0.8-1",
+     "n": 2,
+     "predicted": 0.8286,
+     "observed": 1
+    }
+   ],
+   "marginMae": 12.5292,
+   "marginBias": 2.3354
+  },
+  "bball-drift-1": {
+   "n": 41,
+   "accuracy": 0.6098,
+   "accuracyCi95": [
+    0.4604,
+    0.7591
+   ],
+   "brier": 0.242,
+   "logLoss": 0.6801,
+   "meanPredictedHome": 0.4766,
+   "observedHomeWinRate": 0.4878,
+   "ece": 0.0688,
+   "calibration": [
+    {
+     "range": "0-0.35",
+     "n": 8,
+     "predicted": 0.2702,
+     "observed": 0.375
+    },
+    {
+     "range": "0.35-0.5",
+     "n": 17,
+     "predicted": 0.4174,
+     "observed": 0.4118
+    },
+    {
+     "range": "0.5-0.65",
+     "n": 8,
+     "predicted": 0.5446,
+     "observed": 0.625
+    },
+    {
+     "range": "0.65-0.8",
+     "n": 7,
+     "predicted": 0.7264,
+     "observed": 0.5714
+    },
+    {
+     "range": "0.8-1",
+     "n": 1,
+     "predicted": 0.8408,
+     "observed": 1
+    }
+   ],
+   "marginMae": 12.5139,
+   "marginBias": 3.4025
+  }
+ },
+ "pairedVsProduction": {
+  "bball-hca-1": {
+   "logLoss": {
+    "meanDiff": -0.011,
+    "ci95": [
+     -0.0483,
+     0.0265
+    ]
+   },
+   "brier": {
+    "meanDiff": -0.0049,
+    "ci95": [
+     -0.0214,
+     0.0123
+    ]
+   },
+   "marginAbsError": {
+    "meanDiff": -0.1905,
+    "ci95": [
+     -0.8469,
+     0.5017
+    ]
+   },
+   "winnerPicks": {
+    "candidateRightProductionWrong": 5,
+    "productionRightCandidateWrong": 4
+   }
+  },
+  "bball-drift-1": {
+   "logLoss": {
+    "meanDiff": -0.0095,
+    "ci95": [
+     -0.0647,
+     0.0475
+    ]
+   },
+   "brier": {
+    "meanDiff": -0.0044,
+    "ci95": [
+     -0.029,
+     0.0215
+    ]
+   },
+   "marginAbsError": {
+    "meanDiff": -0.2058,
+    "ci95": [
+     -1.1888,
+     0.8163
+    ]
+   },
+   "winnerPicks": {
+    "candidateRightProductionWrong": 6,
+    "productionRightCandidateWrong": 4
+   }
+  }
+ },
+ "promotionCriteria": "pre-registered: >=150 paired graded games, paired log-loss CI entirely below 0, margin MAE not worse, owner approval",
+ "spreads": {
+  "home -7.5": {
+   "n": 41,
+   "pushes": 0,
+   "bball-elo-2": {
+    "brier": 0.2184,
+    "logLoss": 0.6269,
+    "meanPredicted": 0.374,
+    "observedCoverRate": 0.3171
+   },
+   "bball-hca-1": {
+    "brier": 0.2142,
+    "logLoss": 0.6196,
+    "meanPredicted": 0.3222,
+    "observedCoverRate": 0.3171
+   },
+   "bball-drift-1": {
+    "brier": 0.2138,
+    "logLoss": 0.6203,
+    "meanPredicted": 0.299,
+    "observedCoverRate": 0.3171
+   },
+   "pairedVsProduction": {
+    "bball-hca-1": {
+     "logLossDiff": -0.0073,
+     "ci95": [
+      -0.042,
+      0.029
+     ]
+    },
+    "bball-drift-1": {
+     "logLossDiff": -0.0066,
+     "ci95": [
+      -0.0585,
+      0.0476
+     ]
+    }
+   }
+  },
+  "home -3.5": {
+   "n": 41,
+   "pushes": 0,
+   "bball-elo-2": {
+    "brier": 0.2215,
+    "logLoss": 0.6333,
+    "meanPredicted": 0.472,
+    "observedCoverRate": 0.439
+   },
+   "bball-hca-1": {
+    "brier": 0.2213,
+    "logLoss": 0.6318,
+    "meanPredicted": 0.4164,
+    "observedCoverRate": 0.439
+   },
+   "bball-drift-1": {
+    "brier": 0.2234,
+    "logLoss": 0.6362,
+    "meanPredicted": 0.3906,
+    "observedCoverRate": 0.439
+   },
+   "pairedVsProduction": {
+    "bball-hca-1": {
+     "logLossDiff": -0.0015,
+     "ci95": [
+      -0.0376,
+      0.0349
+     ]
+    },
+    "bball-drift-1": {
+     "logLossDiff": 0.0028,
+     "ci95": [
+      -0.0502,
+      0.0567
+     ]
+    }
+   }
+  },
+  "home +3.5": {
+   "n": 41,
+   "pushes": 0,
+   "bball-elo-2": {
+    "brier": 0.2289,
+    "logLoss": 0.6406,
+    "meanPredicted": 0.6445,
+    "observedCoverRate": 0.5366
+   },
+   "bball-hca-1": {
+    "brier": 0.2185,
+    "logLoss": 0.6211,
+    "meanPredicted": 0.5906,
+    "observedCoverRate": 0.5366
+   },
+   "bball-drift-1": {
+    "brier": 0.2159,
+    "logLoss": 0.617,
+    "meanPredicted": 0.5639,
+    "observedCoverRate": 0.5366
+   },
+   "pairedVsProduction": {
+    "bball-hca-1": {
+     "logLossDiff": -0.0195,
+     "ci95": [
+      -0.0542,
+      0.0167
+     ]
+    },
+    "bball-drift-1": {
+     "logLossDiff": -0.0236,
+     "ci95": [
+      -0.0759,
+      0.031
+     ]
+    }
+   }
+  },
+  "home +7.5": {
+   "n": 41,
+   "pushes": 0,
+   "bball-elo-2": {
+    "brier": 0.195,
+    "logLoss": 0.5589,
+    "meanPredicted": 0.7335,
+    "observedCoverRate": 0.6829
+   },
+   "bball-hca-1": {
+    "brier": 0.1909,
+    "logLoss": 0.5532,
+    "meanPredicted": 0.6849,
+    "observedCoverRate": 0.6829
+   },
+   "bball-drift-1": {
+    "brier": 0.1887,
+    "logLoss": 0.5503,
+    "meanPredicted": 0.6601,
+    "observedCoverRate": 0.6829
+   },
+   "pairedVsProduction": {
+    "bball-hca-1": {
+     "logLossDiff": -0.0057,
+     "ci95": [
+      -0.0394,
+      0.0278
+     ]
+    },
+    "bball-drift-1": {
+     "logLossDiff": -0.0086,
+     "ci95": [
+      -0.0592,
+      0.0419
+     ]
+    }
+   }
+  }
+ },
+ "totals": {
+  "identicalAcrossModels": true,
+  "n": 41,
+  "mae": 13.9355,
+  "bias": 1.628,
+  "biasCi95": [
+   -3.8136,
+   6.9328
+  ],
+  "overtimeGames": 2,
+  "overLine": {
+   "n": 41,
+   "pushes": 0,
+   "brier": 0.2382,
+   "constantHalfBrier": 0.25,
+   "meanPOver": 0.4624,
+   "observedOverRate": 0.4878
+  }
+ },
+ "publishedSelections": {
+  "spread7.5:home:7.5": {
+   "n": 19,
+   "hits": 16,
+   "hitRate": 0.8421,
+   "meanStated": 0.8115
+  },
+  "spread-7.5:away:7.5": {
+   "n": 7,
+   "hits": 5,
+   "hitRate": 0.7143,
+   "meanStated": 0.7887
+  }
+ }
+}
