@@ -1,0 +1,4 @@
+{
+ "choice": "C3",
+ "rule": "lowest mean development log loss; null if none beats the baseline"
+}
