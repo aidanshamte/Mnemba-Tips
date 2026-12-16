@@ -257,7 +257,7 @@ test('the competition page prefers the provider league table over the reconstruc
     await syncFiveDollar(w.service, {mode: 'details'});
     const view = await w.service.competitionView('fivedollar:l100');
     assert.equal(view.standings.source, 'provider'); assert.equal(view.standings.season, '2026');
-    assert.match(view.standings.label, /5DollarFootballAPI after round 12/);
+    assert.match(view.standings.label, /as published by the data provider \(Data from 5DollarFootballAPI\)/); assert.doesNotMatch(view.standings.label, /round/, 'the provider round counter is not games played');
     assert.deepEqual({w: view.standings.rows[0].wins, d: view.standings.rows[0].draws, l: view.standings.rows[0].losses, pts: view.standings.rows[0].points}, {w: 9, d: 2, l: 1, pts: 29});
   } finally { w.sqlite.close(); }
 });

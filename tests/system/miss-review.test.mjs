@@ -1,4 +1,4 @@
-// "What we got wrong, and why": questions per wrong estimate, league goal trends and team patterns (miss-review.mjs).
+// "What we got wrong: possible reasons to test": questions per wrong estimate, league goal trends and team patterns (miss-review.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {database, apiFixture} from '../football-db.mjs';
@@ -28,12 +28,23 @@ test('league trends rank leagues by goals and flag only clear gaps from the mode
   assert.equal(t[1].model, 'in line with the model');
 });
 
-test('team patterns need a 99% interval and enough games; one big game is not a pattern', () => {
+test('team patterns survive a correction for every team tested; one big game is not a pattern', () => {
   const steady = Array.from({length: 8}, (_, i) => m('L', 'Barcelona', `Opp${i}`, 3 + (i % 2), 0, [1.5, 0.8]));
   const once = [m('L', 'Getafe', 'X', 6, 0, [1, 1]), ...Array.from({length: 7}, (_, i) => m('L', 'Getafe', `Y${i}`, 1, 1, [1, 1]))];
-  const p = teamPatterns([...steady, ...once]);
+  const {flagged: p, tested} = teamPatterns([...steady, ...once]);
+  assert.equal(tested, 4, 'only Barcelona and Getafe have 6+ games: 2 teams x {scoring, conceding}');
   assert.ok(p.some(x => x.team === 'Barcelona' && x.kind === 'scoring' && /Barcelona scored 2 goals a game more than we expected over 8 games\. Is our Barcelona attack rating too low\?/.test(x.question)));
   assert.ok(!p.some(x => x.team === 'Getafe'), 'a single 6-0 inside otherwise ordinary games is not flagged');
+});
+
+test('a moderate gap flagged when tested alone is not flagged among 100 teams (multiple-testing correction)', () => {
+  // Team T beats its expected goals by 2/3 a game over 6 games: two-sided t-test p ~ 0.025.
+  const t = [2, 1, 2, 1, 2, 2].map((g, i) => m('L', 'T', `O${i}`, g, 1, [1, 1]));
+  assert.ok(teamPatterns(t).flagged.some(x => x.team === 'T' && x.kind === 'scoring'), 'alone: 2 tests, survives');
+  // 99 more teams exactly on expectation (6 games each, paired up).
+  const others = Array.from({length: 99}, (_, k) => Array.from({length: 6}, (_, i) => m('L', `N${k}`, `P${k}-${i}`, 1, 1, [1, 1]))).flat();
+  const r = teamPatterns([...t, ...others]);
+  assert.equal(r.tested, 200); assert.equal(r.flagged.length, 0, 'p ~ 0.025 does not survive 200 tests at a 10% false-discovery rate');
 });
 
 test('missReview reads graded forecasts of the public goals model and recent form from the store', async () => {
@@ -65,7 +76,7 @@ test('the email shows the review sections, and is unchanged when the review is m
     leagues: {highest: [{league: 'Bundesliga', matches: 18, goalsPerMatch: 3.7, expectedPerMatch: 3, over25: 0.78, btts: 0.78, model: 'in line with the model'}], lowest: [{league: 'Serie B', matches: 20, goalsPerMatch: 2.1, expectedPerMatch: 2.6, over25: 0.35, btts: 0.4, model: 'fewer goals than the model expects'}], offModel: []},
     teams: [{team: 'Barcelona', league: 'LaLiga', question: 'Is our Barcelona attack rating too low?'}], teamsFlagged: 1, note: 'Patterns use every graded match.'};
   const mail = renderDigest({...base, review});
-  for (const re of [/What we got wrong, and why · 1/, /Goals by league · last 30 days/, /Questions we are testing · 1/, /Is our Barcelona attack rating too low\?/, /Serie B/]) assert.match(mail.html, re);
-  assert.match(mail.text, /WHAT WE GOT WRONG, AND WHY \(1\)[\s\S]*6 goals were scored/); assert.match(mail.text, /▼ Serie B: 2\.1 goals a match \(model expected 2\.6\)/);
+  for (const re of [/What we got wrong: possible reasons to test · 1/, /hypotheses from the stored evidence, not proven causes/, /Goals by league · last 30 days/, /Questions we are testing · 1/, /Is our Barcelona attack rating too low\?/, /Serie B/]) assert.match(mail.html, re);
+  assert.match(mail.text, /WHAT WE GOT WRONG: POSSIBLE REASONS TO TEST \(1; hypotheses, not proven causes\)[\s\S]*6 goals were scored/); assert.match(mail.text, /▼ Serie B: 2\.1 goals a match \(model expected 2\.6\)/);
   for (const d of [base, {...base, review: {error: 'boom'}}]) { const x = renderDigest(d); assert.doesNotMatch(x.html, /What we got wrong/); assert.doesNotMatch(x.text, /WHAT WE GOT WRONG/); }
 });
